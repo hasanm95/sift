@@ -14,6 +14,7 @@ import (
 	"github.com/hasanm95/sift/internal/auth"
 	"github.com/hasanm95/sift/internal/config"
 	"github.com/hasanm95/sift/internal/database"
+	"github.com/hasanm95/sift/internal/reference"
 	"github.com/hasanm95/sift/internal/router"
 )
 
@@ -49,9 +50,15 @@ func run() error {
 	authSvc := auth.NewAuthService(authRepo, tokenAuth)
 	authHandler := auth.NewAuthHandler(authSvc)
 
+	// Reference data
+	categoryHandler := reference.NewHandler(reference.NewService(reference.NewCategoryRepository(pool)))
+	locationHandler := reference.NewHandler(reference.NewService(reference.NewLocationRepository(pool)))
+
 	// Init Server with graceful shutdown
 	h := &router.Handlers{
-		Auth: authHandler,
+		Auth:       authHandler,
+		Categories: categoryHandler,
+		Locations:  locationHandler,
 	}
 
 	srv := &http.Server{

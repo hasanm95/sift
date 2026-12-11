@@ -99,8 +99,8 @@ Tables:
 - `users` (seller and buyer are the same table)
 - `listings`
 - `listing_photos`
-- `categories` / item `type`
-- `locations` (city or area. No "within 5 km" search.)
+- `categories` (`id`, `name`) — item `type`
+- `locations` (`id`, `name`) — city or area. No "within 5 km" search.
 - River's own tables (created by River migrations)
 
 ### The most important table: `listings`
@@ -146,7 +146,7 @@ Tables:
 
 ## 5. API design
 
-All endpoints except signup, login, search, and listing detail need a valid token.
+All endpoints except signup, login, search, listing detail, and the reference-data reads (`GET /categories`, `GET /locations`) need a valid token.
 
 ### Auth
 | Method | Path | Notes |
@@ -155,6 +155,16 @@ All endpoints except signup, login, search, and listing detail need a valid toke
 | POST | `/login` | Returns a token with `user_id`. Passwords stored as hashes. |
 
 Buyers do not need an account. Only sellers do.
+
+### Reference data
+| Method | Path | Notes |
+|--------|------|-------|
+| GET | `/categories` | Lists item types. Public, so buyers can build search filters. |
+| POST | `/categories` | Creates an item type. Needs a token. |
+| GET | `/locations` | Lists locations. Public. |
+| POST | `/locations` | Creates a location. Needs a token. |
+
+`GET` is public because buyers filter search by type and location without an account. Any authenticated user can create entries. Seed starter data with `make seed` (idempotent).
 
 ### Seller
 | Method | Path | Notes |

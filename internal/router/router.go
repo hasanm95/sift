@@ -9,10 +9,13 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/sift/internal/auth"
+	"github.com/hasanm95/sift/internal/reference"
 )
 
 type Handlers struct {
-	Auth *auth.AuthHandler
+	Auth       *auth.AuthHandler
+	Categories *reference.Handler
+	Locations  *reference.Handler
 }
 
 func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
@@ -35,12 +38,19 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		// Auth
 		r.Post("/signup", h.Auth.Signup)
 		r.Post("/login", h.Auth.Login)
+
+		// Reference data
+		r.Get("/categories", h.Categories.List)
+		r.Get("/locations", h.Locations.List)
 	})
 
 	// Authenticated Routes
 	r.Group(func(r chi.Router) {
 		r.Use(jwtauth.Verifier(tokenAuth))
 		r.Use(jwtauth.Authenticator(tokenAuth))
+
+		r.Post("/categories", h.Categories.Create)
+		r.Post("/locations", h.Locations.Create)
 	})
 
 	return r

@@ -1,4 +1,4 @@
-.PHONY: run run-worker build fmt vet test lint migrate up down
+.PHONY: run run-worker build fmt vet test lint migrate seed up down
 
 run:
 	go run ./cmd/api
@@ -23,6 +23,9 @@ lint:
 
 migrate:
 	docker compose run --rm migrate
+
+seed:
+	go run ./cmd/seed
 
 up:
 	docker compose up --build
