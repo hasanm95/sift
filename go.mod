@@ -1,4 +1,4 @@
-module github.com/hasanm95/sift.git
+module github.com/hasanm95/sift
 
 go 1.25.3
 

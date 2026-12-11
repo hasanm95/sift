@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/hasanm95/sift.git/internal/config"
+	"github.com/hasanm95/sift/internal/config"
 )
 
 func main() {
