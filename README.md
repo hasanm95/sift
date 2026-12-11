@@ -54,7 +54,7 @@ Extra rules:
 | Database | PostgreSQL 16 on RDS |
 | Search | Postgres full-text (`tsvector` + GIN) plus `pg_trgm` for typo/prefix |
 | Backend shape | One Go module, two binaries: `api` and `worker` |
-| DB access | `pgx` and `sqlc` for typed queries, `golang-migrate` for migrations |
+| DB access | `pgx` and `sqlc` for typed queries, `goose` for migrations |
 | Photo storage | S3, uploaded directly with pre-signed URLs |
 | Photo delivery | CloudFront |
 | Photo processing | `govips` (libvips) inside `worker`, output WebP, metadata stripped |
