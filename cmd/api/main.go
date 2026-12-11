@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hasanm95/sift/internal/config"
+	"github.com/hasanm95/sift/internal/database"
 )
 
 func main() {
@@ -28,6 +29,12 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
+
+	pool, err := database.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("connect database: %w", err)
+	}
+	defer pool.Close()
 
 	// Init Server with graceful shutdown
 	srv := &http.Server{
