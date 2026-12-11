@@ -12,6 +12,7 @@ import (
 
 	"github.com/hasanm95/sift/internal/config"
 	"github.com/hasanm95/sift/internal/database"
+	"github.com/hasanm95/sift/internal/router"
 )
 
 func main() {
@@ -39,6 +40,7 @@ func run() error {
 	// Init Server with graceful shutdown
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
+		Handler:           router.NewRouter(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
