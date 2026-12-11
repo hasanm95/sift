@@ -1,0 +1,164 @@
+package listings
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrNotFound        = errors.New("listing not found")
+	ErrInvalidCategory = errors.New("invalid category")
+	ErrInvalidLocation = errors.New("invalid location")
+)
+
+type UpdateFields struct {
+	Title    *string
+	Details  *string
+	Price    *int64
+	Type     *string
+	Location *string
+}
+
+type Repository struct {
+	pool *pgxpool.Pool
+}
+
+type RepositoryInterface interface {
+	Create(ctx context.Context, l *Listing) error
+	Update(ctx context.Context, sellerID, id int64, f UpdateFields) (*Listing, error)
+	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
+	Remove(ctx context.Context, sellerID, id int64) error
+}
+
+func NewRepository(pool *pgxpool.Pool) *Repository {
+	return &Repository{pool: pool}
+}
+
+func (r *Repository) Create(ctx context.Context, l *Listing) error {
+	const query = `INSERT INTO listings (seller_id, title, details, price, type, location)
+	VALUES ($1, $2, $3, $4, $5, $6)
+	RETURNING id, seller_id, title, details, price, type, location, status, created_at, updated_at`
+
+	err := r.pool.QueryRow(ctx, query, l.SellerID, l.Title, l.Details, l.Price, l.Type, l.Location).Scan(
+		&l.ID,
+		&l.SellerID,
+		&l.Title,
+		&l.Details,
+		&l.Price,
+		&l.Type,
+		&l.Location,
+		&l.Status,
+		&l.CreatedAt,
+		&l.UpdatedAt,
+	)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			switch pgErr.ConstraintName {
+			case "listings_type_fkey":
+				return ErrInvalidCategory
+			case "listings_location_fkey":
+				return ErrInvalidLocation
+			}
+		}
+		return err
+	}
+
+	return nil
+}
+
+func (r *Repository) Update(ctx context.Context, sellerID, id int64, f UpdateFields) (*Listing, error) {
+	const query = `UPDATE listings 
+		SET title = COALESCE($3, title),
+		details = COALESCE($4, details),
+		price = COALESCE($5, price),
+		type = COALESCE($6, type),
+		location = COALESCE($7, location),
+		updated_at = now()
+	WHERE id = $1 AND seller_id = $2 AND status = 'active'	
+	RETURNING id, seller_id, title, details, price, type, location, status, created_at, updated_at`
+
+	var l Listing
+	err := r.pool.QueryRow(ctx, query, id, sellerID, f.Title, f.Details, f.Price, f.Type, f.Location).Scan(
+		&l.ID,
+		&l.SellerID,
+		&l.Title,
+		&l.Details,
+		&l.Price,
+		&l.Type,
+		&l.Location,
+		&l.Status,
+		&l.CreatedAt,
+		&l.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			switch pgErr.ConstraintName {
+			case "listings_type_fkey":
+				return nil, ErrInvalidCategory
+			case "listings_location_fkey":
+				return nil, ErrInvalidLocation
+			}
+		}
+
+		return nil, err
+	}
+
+	return &l, nil
+}
+
+func (r *Repository) MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error) {
+	const query = `UPDATE listings
+		SET status = 'sold', updated_at = now()
+	WHERE id = $1 AND seller_id = $2 AND status <> 'removed'
+	RETURNING id, seller_id, title, details, price, type, location, status, created_at, updated_at`
+
+	var l Listing
+	err := r.pool.QueryRow(ctx, query, id, sellerID).Scan(
+		&l.ID,
+		&l.SellerID,
+		&l.Title,
+		&l.Details,
+		&l.Price,
+		&l.Type,
+		&l.Location,
+		&l.Status,
+		&l.CreatedAt,
+		&l.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	return &l, nil
+}
+
+func (r *Repository) Remove(ctx context.Context, sellerID, id int64) error {
+	const query = `UPDATE listings
+		SET status = 'removed', updated_at = now()
+	WHERE id = $1 AND seller_id = $2 AND status <> 'removed'
+	RETURNING id`
+
+	var removedID int64
+	err := r.pool.QueryRow(ctx, query, id, sellerID).Scan(&removedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+
+	return nil
+}

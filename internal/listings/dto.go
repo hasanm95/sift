@@ -1,0 +1,47 @@
+package listings
+
+import "time"
+
+type CreateRequest struct {
+	Title    string `json:"title" validate:"required,min=1,max=200"`
+	Details  string `json:"details" validate:"max=5000"`
+	Price    int64  `json:"price" validate:"required,gt=0"`
+	Type     string `json:"type" validate:"required,max=100"`
+	Location string `json:"location" validate:"required,max=100"`
+}
+
+type UpdateRequest struct {
+	Title    *string `json:"title" validate:"omitempty,min=1,max=200"`
+	Details  *string `json:"details" validate:"omitempty,max=5000"`
+	Price    *int64  `json:"price" validate:"omitempty,gt=0"`
+	Type     *string `json:"type" validate:"omitempty,max=100"`
+	Location *string `json:"location" validate:"omitempty,max=100"`
+}
+
+type Response struct {
+	ID        int64     `json:"id"`
+	SellerID  int64     `json:"seller_id"`
+	Title     string    `json:"title"`
+	Details   string    `json:"details"`
+	Price     int64     `json:"price"`
+	Type      string    `json:"type"`
+	Location  string    `json:"location"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (l *Listing) ToResponse() Response {
+	return Response{
+		ID:        l.ID,
+		SellerID:  l.SellerID,
+		Title:     l.Title,
+		Details:   l.Details,
+		Price:     l.Price,
+		Type:      l.Type,
+		Location:  l.Location,
+		Status:    l.Status,
+		CreatedAt: l.CreatedAt,
+		UpdatedAt: l.UpdatedAt,
+	}
+}

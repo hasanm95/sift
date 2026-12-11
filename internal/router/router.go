@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/sift/internal/auth"
+	"github.com/hasanm95/sift/internal/listings"
 	"github.com/hasanm95/sift/internal/reference"
 )
 
@@ -16,6 +17,7 @@ type Handlers struct {
 	Auth       *auth.AuthHandler
 	Categories *reference.Handler
 	Locations  *reference.Handler
+	Listings   *listings.Handler
 }
 
 func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
@@ -51,6 +53,11 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 
 		r.Post("/categories", h.Categories.Create)
 		r.Post("/locations", h.Locations.Create)
+
+		r.Post("/listings", h.Listings.Create)
+		r.Patch("/listings/{id}", h.Listings.Update)
+		r.Post("/listings/{id}/sold", h.Listings.MarkSold)
+		r.Delete("/listings/{id}", h.Listings.Remove)
 	})
 
 	return r
