@@ -1,0 +1,9 @@
+.git
+.github
+.commandcode
+tmp
+bin
+*.out
+.env
+.env.*
+README.md
