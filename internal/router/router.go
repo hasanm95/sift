@@ -1,20 +1,20 @@
 package router
 
 import (
-	"log"
-	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/jwtauth/v5"
 	"github.com/hasanm95/sift/internal/auth"
+	"github.com/hasanm95/sift/internal/health"
 	"github.com/hasanm95/sift/internal/listings"
 	"github.com/hasanm95/sift/internal/reference"
 )
 
 type Handlers struct {
 	Auth       *auth.AuthHandler
+	Health     *health.Handler
 	Categories *reference.Handler
 	Locations  *reference.Handler
 	Listings   *listings.Handler
@@ -29,13 +29,7 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 	// Public Routes
 	r.Group(func(r chi.Router) {
 		// Health Check
-		r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(200)
-			if _, err := w.Write([]byte("OK")); err != nil {
-				log.Printf("write response: %v", err)
-			}
-		})
+		r.Get("/health", h.Health.Check)
 
 		// Auth
 		r.Post("/signup", h.Auth.Signup)
@@ -44,6 +38,9 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		// Reference data
 		r.Get("/categories", h.Categories.List)
 		r.Get("/locations", h.Locations.List)
+
+		// Listings
+		r.Get("/listings/{id}", h.Listings.Get)
 	})
 
 	// Authenticated Routes
@@ -51,9 +48,11 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		r.Use(jwtauth.Verifier(tokenAuth))
 		r.Use(jwtauth.Authenticator(tokenAuth))
 
+		// Reference
 		r.Post("/categories", h.Categories.Create)
 		r.Post("/locations", h.Locations.Create)
 
+		// Listings
 		r.Post("/listings", h.Listings.Create)
 		r.Patch("/listings/{id}", h.Listings.Update)
 		r.Post("/listings/{id}/sold", h.Listings.MarkSold)

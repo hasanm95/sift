@@ -29,6 +29,7 @@ type Repository struct {
 
 type RepositoryInterface interface {
 	Create(ctx context.Context, l *Listing) error
+	GetByID(ctx context.Context, id int64) (*Listing, error)
 	Update(ctx context.Context, sellerID, id int64, f UpdateFields) (*Listing, error)
 	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
 	Remove(ctx context.Context, sellerID, id int64) error
@@ -69,6 +70,34 @@ func (r *Repository) Create(ctx context.Context, l *Listing) error {
 	}
 
 	return nil
+}
+
+func (r *Repository) GetByID(ctx context.Context, id int64) (*Listing, error) {
+	const query = `SELECT id, seller_id, title, details, price, type, location, status, created_at, updated_at
+	FROM listings
+	WHERE id = $1 AND status <> 'removed'`
+
+	var l Listing
+	err := r.pool.QueryRow(ctx, query, id).Scan(
+		&l.ID,
+		&l.SellerID,
+		&l.Title,
+		&l.Details,
+		&l.Price,
+		&l.Type,
+		&l.Location,
+		&l.Status,
+		&l.CreatedAt,
+		&l.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	return &l, nil
 }
 
 func (r *Repository) Update(ctx context.Context, sellerID, id int64, f UpdateFields) (*Listing, error) {

@@ -39,6 +39,21 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, l.ToResponse())
 }
 
+func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
+	id, ok := listingID(w, r)
+	if !ok {
+		return
+	}
+
+	l, err := h.svc.GetByID(r.Context(), id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, l.ToResponse())
+}
+
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	sellerID, ok := auth.UserIDFromContext(r.Context())
 	if !ok {

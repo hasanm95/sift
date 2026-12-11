@@ -8,6 +8,7 @@ type Service struct {
 
 type ServiceInterface interface {
 	Create(ctx context.Context, sellerID int64, req CreateRequest) (*Listing, error)
+	GetByID(ctx context.Context, id int64) (*Listing, error)
 	Update(ctx context.Context, sellerID, id int64, req UpdateRequest) (*Listing, error)
 	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
 	Remove(ctx context.Context, sellerID, id int64) error
@@ -32,6 +33,10 @@ func (s *Service) Create(ctx context.Context, sellerID int64, req CreateRequest)
 	}
 
 	return l, nil
+}
+
+func (s *Service) GetByID(ctx context.Context, id int64) (*Listing, error) {
+	return s.repo.GetByID(ctx, id)
 }
 
 func (s *Service) Update(ctx context.Context, sellerID, id int64, req UpdateRequest) (*Listing, error) {

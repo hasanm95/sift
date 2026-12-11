@@ -14,6 +14,7 @@ import (
 	"github.com/hasanm95/sift/internal/auth"
 	"github.com/hasanm95/sift/internal/config"
 	"github.com/hasanm95/sift/internal/database"
+	"github.com/hasanm95/sift/internal/health"
 	"github.com/hasanm95/sift/internal/listings"
 	"github.com/hasanm95/sift/internal/reference"
 	"github.com/hasanm95/sift/internal/router"
@@ -58,9 +59,13 @@ func run() error {
 	// Listings
 	listingHandler := listings.NewHandler(listings.NewService(listings.NewRepository(pool)))
 
+	// Health
+	healthHandler := health.NewHandler(pool)
+
 	// Init Server with graceful shutdown
 	h := &router.Handlers{
 		Auth:       authHandler,
+		Health:     healthHandler,
 		Categories: categoryHandler,
 		Locations:  locationHandler,
 		Listings:   listingHandler,
