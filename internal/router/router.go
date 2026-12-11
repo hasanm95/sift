@@ -37,5 +37,11 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		r.Post("/login", h.Auth.Login)
 	})
 
+	// Authenticated Routes
+	r.Group(func(r chi.Router) {
+		r.Use(jwtauth.Verifier(tokenAuth))
+		r.Use(jwtauth.Authenticator(tokenAuth))
+	})
+
 	return r
 }
