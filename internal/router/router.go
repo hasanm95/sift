@@ -12,7 +12,7 @@ import (
 )
 
 type Handlers struct {
-	Auth   *auth.AuthHandler
+	Auth *auth.AuthHandler
 }
 
 func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {

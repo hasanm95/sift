@@ -51,7 +51,7 @@ func run() error {
 
 	// Init Server with graceful shutdown
 	h := &router.Handlers{
-		Auth:   authHandler,
+		Auth: authHandler,
 	}
 
 	srv := &http.Server{
