@@ -61,6 +61,7 @@ func (r *AuthRepository) GetUserByEmail(ctx context.Context, email string) (*Use
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrUserNotFound
 		}
+		return nil, err
 	}
 
 	return &user, nil
