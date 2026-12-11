@@ -1,22 +1,25 @@
-.PHONY: run build fmt vet test lint migrate up down
+.PHONY: run run-worker build fmt vet test lint migrate up down
 
 run:
 	go run ./cmd/api
+
+run-worker:
+	go run ./cmd/worker
 
 build:
 	go build -o bin/api ./cmd/api
 
 fmt:
-	gofmt -w ./cmd ./internal
+	golangci-lint fmt
 
 vet:
 	go vet ./...
 
 test:
-	go test ./...
+	go test -race ./...
 
 lint:
-	golangci-lint run
+	golangci-lint run ./...
 
 migrate:
 	docker compose run --rm migrate

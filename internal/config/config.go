@@ -16,7 +16,7 @@ func Load() (*Config, error) {
 	cfg := &Config{}
 
 	if err := env.Parse(cfg); err != nil {
-		return nil, fmt.Errorf("invalid env config: %v", err)
+		return nil, fmt.Errorf("invalid env config: %w", err)
 	}
 
 	return cfg, nil

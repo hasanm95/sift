@@ -3,8 +3,39 @@ version: "2"
 linters:
   default: standard
   enable:
+    # Style & naming
     - revive
+    - gocritic
+
+    # API & Worker safety (contexts, HTTP, concurrency)
+    - bodyclose      # Catches unclosed HTTP response bodies in API clients/webhooks
+    - contextcheck   # Ensures API request & worker contexts aren't accidentally replaced with context.Background()
+    - containedctx   # Prevents storing context.Context inside structs (common anti-pattern in workers/services)
+    - noctx          # Flags HTTP requests sent without a context
+
+    # Postgres & SQL safety
+    - rowserrcheck   # Ensures rows.Err() is checked after iterating query results
+    - sqlclosecheck  # Catches unclosed sql.Rows, sql.Stmt, or pgx queries
+
+    # Error handling & security
+    - errorlint      # Enforces errors.Is / errors.As and %w wrapping across service boundaries
+    - nilerr         # Catches returning nil when err != nil
+    - gosec          # Flags SQL injection risks, weak crypto, and hardcoded credentials
+
   settings:
     revive:
       rules:
         - name: var-naming
+        - name: context-as-argument # Ensures ctx is always the first parameter
+        - name: error-return        # Ensures error is always the last return value
+        - name: unused-parameter    # Catches dead parameters in handlers/workers
+    errcheck:
+      check-type-assertions: true
+    govet:
+      enable:
+        - shadow # Catches accidental variable shadowing (especially `err` and `ctx`)
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
