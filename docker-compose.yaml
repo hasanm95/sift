@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: quizpeak-dev
+    image: sift-dev
     volumes:
       - ./:/app
       - /app/tmp
@@ -21,7 +21,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: quizpeak-dev
+    image: sift-dev
     volumes:
       - ./:/app
       - /app/tmp

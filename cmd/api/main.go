@@ -10,10 +10,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-chi/jwtauth/v5"
+	"github.com/hasanm95/sift/internal/auth"
 	"github.com/hasanm95/sift/internal/config"
 	"github.com/hasanm95/sift/internal/database"
 	"github.com/hasanm95/sift/internal/router"
 )
+
+var tokenAuth *jwtauth.JWTAuth
 
 func main() {
 	if err := run(); err != nil {
@@ -37,10 +41,22 @@ func run() error {
 	}
 	defer pool.Close()
 
+	// Init toke auth
+	tokenAuth = jwtauth.New("HS256", []byte(cfg.SecretKey), nil)
+
+	// Auth
+	authRepo := auth.NewAuthRepository(pool)
+	authSvc := auth.NewAuthService(authRepo, tokenAuth)
+	authHandler := auth.NewAuthHandler(authSvc)
+
 	// Init Server with graceful shutdown
+	h := &router.Handlers{
+		Auth:   authHandler,
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           router.NewRouter(),
+		Handler:           router.NewRouter(h, tokenAuth),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

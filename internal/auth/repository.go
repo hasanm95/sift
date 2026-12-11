@@ -46,7 +46,7 @@ func (r *AuthRepository) CreateUser(ctx context.Context, user *User) error {
 }
 
 func (r *AuthRepository) GetUserByEmail(ctx context.Context, email string) (*User, error) {
-	query := `SELECT id, email, password_hash, role, created_at, updated_at FROM users WHERE email = $1`
+	query := `SELECT id, email, password_hash, created_at, updated_at FROM users WHERE email = $1`
 
 	var user User
 	err := r.pool.QueryRow(ctx, query, email).Scan(

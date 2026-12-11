@@ -7,9 +7,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/go-chi/jwtauth/v5"
+	"github.com/hasanm95/sift/internal/auth"
 )
 
-func NewRouter() *chi.Mux {
+type Handlers struct {
+	Auth   *auth.AuthHandler
+}
+
+func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
@@ -25,6 +31,10 @@ func NewRouter() *chi.Mux {
 				log.Printf("write response: %v", err)
 			}
 		})
+
+		// Auth
+		r.Post("/signup", h.Auth.Signup)
+		r.Post("/login", h.Auth.Login)
 	})
 
 	return r
