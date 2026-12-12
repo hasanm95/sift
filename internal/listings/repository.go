@@ -21,6 +21,7 @@ var (
 	ErrPhotoNotFound     = errors.New("photo not found")
 	ErrListingNotFound   = errors.New("listing not found")
 	ErrPhotoFailed       = errors.New("photo upload failed")
+	ErrInvalidUpload = errors.New("invalide upload")
 )
 
 type UpdateFields struct {

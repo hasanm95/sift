@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -147,7 +146,14 @@ const (
 	maxPhotosPerListing  = 10
 	listingStatusActive  = "active"
 	listingStatusRemoved = "removed"
+	maxPhotoBytes        = 15 * 1024 * 1024
 )
+
+var allowedContentTypes = map[string]bool{
+	"image/jpeg": true,
+	"image/png":  true,
+	"image/webp": true,
+}
 
 func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error) {
 	listing, err := s.repo.GetListingOwnership(ctx, listingID)
@@ -225,7 +231,16 @@ func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, 
 		return err
 	}
 
-	log.Printf("head object size=%d", meta.ContentLength)
+	if meta.ContentLength <= 0 || meta.ContentLength > maxPhotoBytes {
+		_ = s.storage.DeleteObject(ctx, photo.OriginalKey)
+		return fmt.Errorf("%w: file size must be between 1 byte and 15 MB", ErrInvalidUpload)
+	}
+
+	if !allowedContentTypes[meta.ContentType] {
+		_ = s.storage.DeleteObject(ctx, photo.OriginalKey)
+		return fmt.Errorf("%w: unsupported content type %q", ErrInvalidUpload, meta.ContentType)
+	}
+
 
 	// return
 	return nil
