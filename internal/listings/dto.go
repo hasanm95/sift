@@ -58,6 +58,7 @@ type SearchFilter struct {
 }
 
 type Cursor struct {
+	Rank *float32 `json:"rank,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	ID        int64     `json:"id"`
 }
@@ -70,6 +71,7 @@ type SearchItem struct {
 	Type      string `json:"type"`
 	Location  string `json:"location"`
 	CreatedAt time.Time `json:"created_at"`
+	Rank float32 `json:"-"`
 }
 
 type SearchResult struct {

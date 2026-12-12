@@ -204,16 +204,25 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 	conditions = append(conditions, "status = @status")
 	args["status"] = "active"
 
-	if f.Cursor != nil {
-		// Keyset pagination condition for descending order
-		conditions = append(conditions, "(created_at, id) < (@cursor_created_at, @cursor_id)")
-		args["cursor_created_at"] = f.Cursor.CreatedAt
-		args["cursor_id"] = f.Cursor.ID
+	hasSearch := f.Query != ""
+	rankSelect := "0::real AS rank"
+
+	if hasSearch {
+		rankSelect = "ts_rank_cd(search_vector, websearch_to_tsquery('english', @query)) AS rank"
+		conditions = append(conditions, "search_vector @@ websearch_to_tsquery('english', @query)")
+		args["query"] = f.Query
 	}
 
-	if f.Query != "" {
-		conditions = append(conditions, "Title ILIKE @query")
-		args["query"] = "%" + f.Query + "%"
+	if f.Cursor != nil {
+		if hasSearch && f.Cursor.Rank != nil {
+			conditions = append(conditions, "(ts_rank_cd(search_vector, websearch_to_tsquery('english', @query)), created_at, id) < (@cursor_rank, @cursor_created_at, @cursor_id)")
+			args["cursor_rank"] = *f.Cursor.Rank
+		} else {
+			conditions = append(conditions, "(created_at, id) < (@cursor_created_at, @cursor_id)")
+		}
+
+		args["cursor_created_at"] = f.Cursor.CreatedAt
+		args["cursor_id"] = f.Cursor.ID
 	}
 
 	if f.Type != "" {
@@ -236,13 +245,17 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 		args["max_price"] = f.MaxPrice
 	}
 
-	query := "SELECT id, title, details, price, type, location, created_at FROM listings"
+	query := fmt.Sprintf("SELECT id, title, details, price, type, location, created_at, %s FROM listings", rankSelect)
 
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " ORDER BY created_at DESC, id DESC LIMIT @limit"
+	if hasSearch {
+		query += " ORDER BY rank DESC, created_at DESC, id DESC LIMIT @limit"
+	} else {
+		query += " ORDER BY created_at DESC, id DESC LIMIT @limit"
+	}
 
 	rows, err := r.pool.Query(ctx, query, args)
 	if err != nil {

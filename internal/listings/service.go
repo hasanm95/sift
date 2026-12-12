@@ -86,10 +86,17 @@ func (s *Service) Search (ctx context.Context, filter SearchFilter) (SearchResul
 		hasMore = true
 		items = items[:requestedLimit] // Trim the extra lookahead item
 		lastItem := items[len(items)-1]
-		nextCursor = encodeCursor(Cursor{
+
+		c := Cursor{
 			CreatedAt: lastItem.CreatedAt,
 			ID:        lastItem.ID,
-		})
+		}
+		if filter.Query != "" {
+			rank := lastItem.Rank
+			c.Rank = &rank
+		}
+
+		nextCursor = encodeCursor(c)
 	}
 
 	result := SearchResult{
@@ -97,7 +104,6 @@ func (s *Service) Search (ctx context.Context, filter SearchFilter) (SearchResul
 		HasMore: hasMore,
 		NextCursor: nextCursor,
 	}
-
 
 	return result, err
 }
