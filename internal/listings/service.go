@@ -16,7 +16,7 @@ var ErrInvalidCursor = errors.New("invalid cursor")
 
 type Service struct {
 	repo    RepositoryInterface
-	s3Store storage.ObjectStorage
+	storage storage.ObjectStorage
 }
 
 type ServiceInterface interface {
@@ -30,10 +30,10 @@ type ServiceInterface interface {
 	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error
 }
 
-func NewService(repo RepositoryInterface, s3Store storage.ObjectStorage) *Service {
+func NewService(repo RepositoryInterface, storage storage.ObjectStorage) *Service {
 	return &Service{
 		repo:    repo,
-		s3Store: s3Store,
+		storage: storage,
 	}
 }
 
@@ -175,7 +175,7 @@ func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID in
 	}
 
 	originalKey := fmt.Sprintf("listings/%d/%s/original", listingID, uuid.NewString())
-	uploadURL, err := s.s3Store.PresignPut(ctx, originalKey, contentType, defaultPresignExpiry)
+	uploadURL, err := s.storage.PresignPut(ctx, originalKey, contentType, defaultPresignExpiry)
 	if err != nil {
 		return nil, err
 	}
@@ -217,6 +217,9 @@ func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, 
 	if photo.Status == PhotoStatusFailed {
 		return ErrPhotoFailed
 	}
+
+	// Verify object in S3 outside any DB transaction
+	
 
 	// return
 	return nil
