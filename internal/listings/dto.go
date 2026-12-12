@@ -79,3 +79,14 @@ type SearchResult struct {
 	NextCursor string       `json:"next_cursor,omitempty"`
 	HasMore    bool         `json:"has_more"`
 }
+
+type ReservePhotoRequest struct {
+	ContentType string `json:"content_type" validate:"required,oneof=image/jpeg image/png image/webp"`
+}
+
+type ReservePhotoResponse struct {
+	PhotoID   int64  `json:"photo_id"`
+	UploadURL string `json:"upload_url"`
+	Method    string `json:"method"`
+	ExpiresIn int    `json:"expires_in"`
+}

@@ -303,3 +303,32 @@ func (r *Repository) GetListingOwnership(ctx context.Context, listingID int64) (
 
 	return &info, nil
 }
+
+func (r *Repository) CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error) {
+	const query = `
+		INSERT INTO listing_photos (listing_id, status, original_key)
+		VALUES ($1, $2, $3)
+		RETURNING id, listing_id, status, original_key, created_at, updated_at
+	`
+
+	var photo ListingPhoto
+	err := r.pool.QueryRow(
+		ctx,
+		query,
+		listingID,
+		PhotoStatusPending,
+		originalKey,
+	).Scan(
+		&photo.ID,
+		&photo.ListingID,
+		&photo.Status,
+		&photo.OriginalKey,
+		&photo.CreatedAt,
+		&photo.UpdatedAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("create pending photo: %w", err)
+	}
+
+	return &photo, nil
+}
