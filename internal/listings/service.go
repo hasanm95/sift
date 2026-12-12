@@ -27,6 +27,7 @@ type ServiceInterface interface {
 	Remove(ctx context.Context, sellerID, id int64) error
 	Search(ctx context.Context, f SearchFilter) (SearchResult, error)
 	ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error)
+	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoId int64) (error)
 }
 
 func NewService(repo RepositoryInterface, s3Store storage.ObjectStorage) *Service {
@@ -190,4 +191,8 @@ func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID in
 		Method:    "PUT",
 		ExpiresIn: int(defaultPresignExpiry.Seconds()),
 	}, nil
+}
+
+func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoId int64) (error) {
+	return  nil
 }

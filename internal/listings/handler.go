@@ -228,7 +228,10 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Print("===> ", sellerID, listingID, photoId)
+	err = h.svc.CompletePhotoUpload(r.Context(), sellerID, listingID, photoId)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+	}
 }
 
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
