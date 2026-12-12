@@ -210,6 +210,27 @@ func (h *Handler) ReserveUpload(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, resp)
 }
 
+func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
+	sellerID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	listingID, ok := listingID(w, r)
+	if !ok {
+		return
+	}
+
+	photoId, err := strconv.ParseInt(chi.URLParam(r, "photoId"), 10, 64)
+	if err != nil || photoId <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid photo id")
+		return
+	}
+
+	log.Print("===> ", sellerID, listingID, photoId)
+}
+
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {
