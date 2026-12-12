@@ -6,12 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/hasanm95/sift/internal/storage"
 )
 
 var ErrInvalidCursor = errors.New("invalid cursor")
 
 type Service struct {
 	repo RepositoryInterface
+	s3Store storage.ObjectStorage
 }
 
 type ServiceInterface interface {
@@ -23,8 +26,11 @@ type ServiceInterface interface {
 	Search(ctx context.Context, f SearchFilter) (SearchResult, error)
 }
 
-func NewService(repo RepositoryInterface) *Service {
-	return &Service{repo: repo}
+func NewService(repo RepositoryInterface, s3Store storage.ObjectStorage) *Service {
+	return &Service{
+		repo: repo,
+		s3Store: s3Store,
+	}
 }
 
 func (s *Service) Create(ctx context.Context, sellerID int64, req CreateRequest) (*Listing, error) {

@@ -21,7 +21,10 @@ import (
 	"github.com/hasanm95/sift/internal/storage"
 )
 
-var tokenAuth *jwtauth.JWTAuth
+var (
+	tokenAuth *jwtauth.JWTAuth
+	s3Store *storage.S3Storage
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -58,7 +61,7 @@ func run() error {
 	locationHandler := reference.NewHandler(reference.NewService(reference.NewLocationRepository(pool)))
 
 	// S3 storage
-	if _, err = storage.NewS3Storage(ctx, storage.S3Config{
+	if s3Store, err = storage.NewS3Storage(ctx, storage.S3Config{
 		Region:          cfg.S3Region,
 		Bucket:          cfg.S3Bucket,
 		Endpoint:        cfg.S3Endpoint,
@@ -70,7 +73,7 @@ func run() error {
 	}
 
 	// Listings
-	listingHandler := listings.NewHandler(listings.NewService(listings.NewRepository(pool)))
+	listingHandler := listings.NewHandler(listings.NewService(listings.NewRepository(pool), s3Store))
 
 	// Health
 	healthHandler := health.NewHandler(pool)
