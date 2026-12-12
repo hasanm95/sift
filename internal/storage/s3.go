@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -9,11 +10,22 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
+
+type ObjectMetadata struct {
+	ContentLength int64
+	ContentType   string
+}
 
 type ObjectStorage interface {
 	PresignPut(ctx context.Context, key, contentType string, expires time.Duration) (string, error)
+	HeadObject(ctx context.Context, key string) (*ObjectMetadata, error)
 }
+
+var (
+	ErrObjectNotFound = errors.New("object not found")
+)
 
 type S3Config struct {
 	Region          string
@@ -72,3 +84,34 @@ func (s *S3Storage) PresignPut(ctx context.Context, key, contentType string, exp
 
 	return req.URL, nil
 }
+
+func (s *S3Storage) HeadObject(ctx context.Context, key string) (*ObjectMetadata, error) {
+	out, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key: aws.String(key),
+	})
+
+	if err != nil {
+		var notFound *types.NotFound
+		if errors.As(err, &notFound) {
+			return nil, ErrObjectNotFound
+		}
+		return nil, fmt.Errorf("head object: %w", err)
+	}
+
+	var contentLength int64
+	if out.ContentLength != nil {
+		contentLength = *out.ContentLength
+	}
+
+	var contentType string
+	if out.ContentType != nil {
+		contentType = *out.ContentType
+	}
+
+	return &ObjectMetadata{
+		ContentLength: contentLength,
+		ContentType:   contentType,
+	}, nil
+}
+
