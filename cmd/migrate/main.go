@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"time"
 
 	"github.com/hasanm95/sift/internal/database"
-	"github.com/hasanm95/sift/internal/queue"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivermigrate"
 )
 
 func main() {
@@ -32,10 +35,23 @@ func run() error {
 	}
 	defer pool.Close()
 
-	if err := queue.Migrate(ctx, pool); err != nil {
+	if err := migrateRiver(ctx, pool); err != nil {
 		return err
 	}
 
 	log.Print("river migrations applied")
+	return nil
+}
+
+func migrateRiver(ctx context.Context, pool *pgxpool.Pool) error {
+	migrator, err := rivermigrate.New(riverpgxv5.New(pool), nil)
+	if err != nil {
+		return fmt.Errorf("new river migrator: %w", err)
+	}
+
+	if _, err = migrator.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
+		return fmt.Errorf("river migrate: %w", err)
+	}
+
 	return nil
 }

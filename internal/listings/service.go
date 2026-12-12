@@ -246,7 +246,13 @@ func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, 
 	}
 
 	// Atomic DB transition (pending -> processing) + River job insert
+	if err := s.repo.MarkProcessingAndEnqueue(ctx, s.riverClient, photo.PhotoID); err != nil {
+		if errors.Is(err, ErrInvalidTransition) {
+			// A concurrent request won the race and moved it out of pending
+			return nil
+		}
+		return fmt.Errorf("enqueue photo processing: %w", err)
+	}
 
-	// return
 	return nil
 }

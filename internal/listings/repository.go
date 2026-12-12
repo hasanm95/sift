@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/hasanm95/sift/internal/queue"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 )
 
 var (
@@ -22,6 +24,7 @@ var (
 	ErrListingNotFound   = errors.New("listing not found")
 	ErrPhotoFailed       = errors.New("photo upload failed")
 	ErrInvalidUpload = errors.New("invalide upload")
+	ErrInvalidTransition = errors.New("photo is not in pending state")
 )
 
 type UpdateFields struct {
@@ -47,6 +50,7 @@ type RepositoryInterface interface {
 	CountPhotos(ctx context.Context, listingID int64) (int, error)
 	CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error)
 	GetPhotoWithOwnership(ctx context.Context, listingID, photoID int64) (*PhotoWithOwnership, error)
+	MarkProcessingAndEnqueue(ctx context.Context, riverClient *river.Client[pgx.Tx], photoID int64) (error)
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -386,4 +390,41 @@ func (r *Repository) GetPhotoWithOwnership(ctx context.Context, listingID, photo
 	}
 
 	return &res, nil
+}
+
+func (r *Repository) MarkProcessingAndEnqueue(ctx context.Context, riverClient *river.Client[pgx.Tx], photoID int64) (error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	const updateQuery = `
+		UPDATE listing_photos
+		SET status = $1, updated_at = now()
+		WHERE id = $2 AND status = $3
+	`
+	tag, err := tx.Exec(ctx, updateQuery, PhotoStatusProcessing, photoID, PhotoStatusPending)
+	if err != nil {
+		return fmt.Errorf("update photo to processing: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrInvalidTransition
+	}
+
+	_, err = riverClient.InsertTx(ctx, tx, queue.ProcessPhotoArgs{
+		PhotoID: photoID,
+	}, nil)
+
+	if err != nil {
+		return fmt.Errorf("insert river job: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit tx: %w", err)
+	}
+
+	return nil
 }
