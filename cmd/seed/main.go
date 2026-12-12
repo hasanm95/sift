@@ -120,10 +120,10 @@ func run() error {
 	}
 	defer pool.Close()
 
-	if err := seed(ctx, reference.NewCategoryRepository(pool), categories); err != nil {
+	if err = seed(ctx, reference.NewCategoryRepository(pool), categories); err != nil {
 		return err
 	}
-	if err := seed(ctx, reference.NewLocationRepository(pool), locations); err != nil {
+	if err = seed(ctx, reference.NewLocationRepository(pool), locations); err != nil {
 		return err
 	}
 
@@ -211,7 +211,7 @@ func seedListings(ctx context.Context, pool *pgxpool.Pool, sellerID int64) error
 	}
 
 	results := pool.SendBatch(ctx, batch)
-	defer results.Close()
+	defer func() { _ = results.Close() }()
 
 	for i := 0; i < batch.Len(); i++ {
 		if _, err := results.Exec(); err != nil {

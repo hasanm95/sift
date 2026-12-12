@@ -68,7 +68,7 @@ func (s *Service) Search(ctx context.Context, filter SearchFilter) (SearchResult
 	if filter.RawCursor != "" {
 		cursor, err := decodeCursor(filter.RawCursor)
 		if err != nil {
-			return SearchResult{}, fmt.Errorf("%w: %v", ErrInvalidCursor, err)
+			return SearchResult{}, fmt.Errorf("%w: %w", ErrInvalidCursor, err)
 		}
 		if filter.Query != "" && cursor.Rank == nil {
 			return SearchResult{}, fmt.Errorf("%w: missing rank for text query", ErrInvalidCursor)
