@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -219,7 +220,12 @@ func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, 
 	}
 
 	// Verify object in S3 outside any DB transaction
-	
+	meta, err := s.storage.HeadObject(ctx, photo.OriginalKey)
+	if err != nil {
+		return err
+	}
+
+	log.Printf("head object size=%d", meta.ContentLength)
 
 	// return
 	return nil

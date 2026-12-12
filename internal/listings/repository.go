@@ -19,8 +19,8 @@ var (
 	ErrPhotoLimitReached = errors.New("photo limit reached")
 	ErrListingNotActive  = errors.New("listing is not active")
 	ErrPhotoNotFound     = errors.New("photo not found")
-	ErrListingNotFound = errors.New("listing not found")
-	ErrPhotoFailed = errors.New("photo upload failed")
+	ErrListingNotFound   = errors.New("listing not found")
+	ErrPhotoFailed       = errors.New("photo upload failed")
 )
 
 type UpdateFields struct {

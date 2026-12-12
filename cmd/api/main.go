@@ -65,6 +65,7 @@ func run() error {
 		Region:          cfg.S3Region,
 		Bucket:          cfg.S3Bucket,
 		Endpoint:        cfg.S3Endpoint,
+		PublicEndpoint:  cfg.S3PublicEndpoint,
 		AccessKeyID:     cfg.S3AccessKeyID,
 		SecretAccessKey: cfg.S3SecretAccessKey,
 		UsePathStyle:    cfg.S3UsePathStyle,

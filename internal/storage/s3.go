@@ -32,6 +32,7 @@ type S3Config struct {
 	Region          string
 	Bucket          string
 	Endpoint        string
+	PublicEndpoint  string
 	AccessKeyID     string
 	SecretAccessKey string
 	UsePathStyle    bool // true for MinIO / LocalStack
@@ -66,9 +67,21 @@ func NewS3Storage(ctx context.Context, cfg S3Config) (*S3Storage, error) {
 		}
 	})
 
+	publicEndpoint := cfg.PublicEndpoint
+	if publicEndpoint == "" {
+		publicEndpoint = cfg.Endpoint
+	}
+
+	presignClient := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+		o.UsePathStyle = cfg.UsePathStyle
+		if publicEndpoint != "" {
+			o.BaseEndpoint = aws.String(publicEndpoint)
+		}
+	})
+
 	return &S3Storage{
 		client:    client,
-		presigner: s3.NewPresignClient(client),
+		presigner: s3.NewPresignClient(presignClient),
 		bucket:    cfg.Bucket,
 	}, nil
 }
