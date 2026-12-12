@@ -18,12 +18,11 @@ type ObjectStorage interface {
 type S3Config struct {
 	Region          string
 	Bucket          string
-	Endpoint        string 
+	Endpoint        string
 	AccessKeyID     string
 	SecretAccessKey string
 	UsePathStyle    bool // true for MinIO / LocalStack
 }
-
 
 type S3Storage struct {
 	client    *s3.Client

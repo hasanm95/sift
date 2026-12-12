@@ -18,6 +18,7 @@ import (
 	"github.com/hasanm95/sift/internal/listings"
 	"github.com/hasanm95/sift/internal/reference"
 	"github.com/hasanm95/sift/internal/router"
+	"github.com/hasanm95/sift/internal/storage"
 )
 
 var tokenAuth *jwtauth.JWTAuth
@@ -55,6 +56,18 @@ func run() error {
 	// Reference data
 	categoryHandler := reference.NewHandler(reference.NewService(reference.NewCategoryRepository(pool)))
 	locationHandler := reference.NewHandler(reference.NewService(reference.NewLocationRepository(pool)))
+
+	// S3 storage
+	if _, err = storage.NewS3Storage(ctx, storage.S3Config{
+		Region:          cfg.S3Region,
+		Bucket:          cfg.S3Bucket,
+		Endpoint:        cfg.S3Endpoint,
+		AccessKeyID:     cfg.S3AccessKeyID,
+		SecretAccessKey: cfg.S3SecretAccessKey,
+		UsePathStyle:    cfg.S3UsePathStyle,
+	}); err != nil {
+		return fmt.Errorf("init s3 storage: %w", err)
+	}
 
 	// Listings
 	listingHandler := listings.NewHandler(listings.NewService(listings.NewRepository(pool)))
