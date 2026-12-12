@@ -45,3 +45,24 @@ func (l *Listing) ToResponse() Response {
 		UpdatedAt: l.UpdatedAt,
 	}
 }
+
+type SearchFilter struct {
+	Query    string  `validate:"omitempty,max=100"`
+	MinPrice *int64  `validate:"omitempty,gte=0"`
+	MaxPrice *int64  `validate:"omitempty,gte=0"`
+	Type string  `validate:"omitempty,alpha,max=50"`
+	Location string  `validate:"omitempty,alpha,max=50"`
+}
+
+type SearchItem struct {
+	ID        int64
+	Title     string
+	Details   string
+	Price     int64
+	Type      string
+	Location  string
+}
+
+type SearchResult struct {
+	Items []SearchItem
+}

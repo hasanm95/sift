@@ -10,6 +10,8 @@ import (
 
 	"github.com/hasanm95/sift/internal/database"
 	"github.com/hasanm95/sift/internal/reference"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var (
@@ -33,6 +35,53 @@ var (
 	}
 )
 
+const (
+	demoEmail    = "demo@sift.local"
+	demoPassword = "password123"
+)
+
+type listingSeed struct {
+	title    string
+	details  string
+	category string
+	location string
+	price    int64
+	status   string
+}
+
+var demoListings = []listingSeed{
+	{"iPhone 13 Pro 256GB", "Barely used, battery health 94%, comes with box and charger.", "electronics", "Berlin", 65000, "active"},
+	{"MacBook Air M2", "8GB RAM, 256GB SSD. Small scratch on the lid, works perfectly.", "electronics", "Munich", 89000, "active"},
+	{"Sony WH-1000XM4 headphones", "Noise cancelling, great condition, original case included.", "electronics", "Berlin", 18000, "active"},
+	{"Samsung 55 inch 4K TV", "Two years old, no dead pixels, wall mount included.", "electronics", "Hamburg", 32000, "active"},
+	{"Nintendo Switch OLED", "White model with two games and a travel case.", "electronics", "Cologne", 25000, "sold"},
+	{"Dell XPS 13 laptop", "16GB RAM, 512GB SSD, light and fast for work.", "electronics", "Frankfurt", 72000, "active"},
+	{"Vintage leather sofa", "Three seater, brown leather, some patina but very comfortable.", "furniture", "Berlin", 40000, "active"},
+	{"IKEA MALM bed frame", "Queen size with two under-bed storage drawers.", "furniture", "Munich", 15000, "active"},
+	{"Solid oak dining table", "Seats six, minor marks on the surface.", "furniture", "Stuttgart", 22000, "active"},
+	{"Ergonomic office chair", "Adjustable lumbar support and armrests, barely used.", "furniture", "Hamburg", 9000, "active"},
+	{"Standing desk", "Electric height adjustment, 140x70cm top.", "furniture", "Cologne", 28000, "removed"},
+	{"Trek mountain bike", "21 gears, disc brakes, recently serviced.", "sports", "Munich", 48000, "active"},
+	{"Wilson tennis racket", "Lightweight, comes with a fresh grip and cover.", "sports", "Berlin", 6000, "active"},
+	{"NordicTrack treadmill", "Folds flat, motor runs quiet, 2 years old.", "sports", "Frankfurt", 55000, "active"},
+	{"Adidas running shoes", "Size 43, worn twice, box included.", "sports", "Hamburg", 4500, "active"},
+	{"Yoga mat and blocks set", "Non-slip mat, two foam blocks and a strap.", "sports", "Cologne", 2500, "active"},
+	{"Levi's 501 jeans", "Size 32x32, dark wash, unworn with tags.", "clothing", "Berlin", 3500, "active"},
+	{"North Face winter jacket", "Size L, waterproof, warm enough for alpine trips.", "clothing", "Munich", 11000, "active"},
+	{"Wool winter coat", "Size M, grey, classic cut, dry cleaned.", "clothing", "Frankfurt", 8000, "sold"},
+	{"Ray-Ban Wayfarer sunglasses", "Original lenses, light wear on the frame.", "clothing", "Hamburg", 7000, "active"},
+	{"E-bike city commuter", "500W motor, range around 60km, includes charger.", "vehicles", "Berlin", 120000, "active"},
+	{"VW Golf 2015 diesel", "140k km, full service history, new winter tyres.", "vehicles", "Stuttgart", 850000, "active"},
+	{"Honda CB125R motorcycle", "14k km, excellent condition, two keys.", "vehicles", "Cologne", 280000, "active"},
+	{"Kids scooter", "Foldable, adjustable handlebar, ages 5-10.", "vehicles", "Munich", 3500, "active"},
+	{"The Go Programming Language book", "Like new, hardcover, no notes inside.", "books", "Berlin", 3000, "active"},
+	{"Clean Code by Robert Martin", "Paperback, some highlighting in chapter 3.", "books", "Hamburg", 1500, "active"},
+	{"Cookbook collection", "Five hardcover cookbooks, Italian and French cuisine.", "books", "Frankfurt", 4000, "active"},
+	{"Garden hose reel", "20m hose, wall mounted bracket included.", "home-garden", "Stuttgart", 2000, "active"},
+	{"Weber gas grill", "Two burners, cover and tools included.", "home-garden", "Berlin", 18000, "active"},
+	{"Monstera plant", "Large and healthy, about 1.2m tall, pot included.", "home-garden", "Cologne", 4500, "active"},
+}
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -45,7 +94,7 @@ func run() error {
 		return errors.New("DATABASE_URL is required")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
 	pool, err := database.New(ctx, url)
@@ -57,8 +106,16 @@ func run() error {
 	if err := seed(ctx, reference.NewCategoryRepository(pool), categories); err != nil {
 		return err
 	}
+	if err := seed(ctx, reference.NewLocationRepository(pool), locations); err != nil {
+		return err
+	}
 
-	return seed(ctx, reference.NewLocationRepository(pool), locations)
+	sellerID, err := seedDemoUser(ctx, pool)
+	if err != nil {
+		return err
+	}
+
+	return seedListings(ctx, pool, sellerID)
 }
 
 func seed(ctx context.Context, repo *reference.Repository, names []string) error {
@@ -69,5 +126,48 @@ func seed(ctx context.Context, repo *reference.Repository, names []string) error
 	}
 
 	log.Printf("seeded %d names", len(names))
+	return nil
+}
+
+func seedDemoUser(ctx context.Context, pool *pgxpool.Pool) (int64, error) {
+	hash, err := bcrypt.GenerateFromPassword([]byte(demoPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return 0, fmt.Errorf("hash demo password: %w", err)
+	}
+
+	const query = `INSERT INTO users (email, password_hash)
+	VALUES ($1, $2)
+	ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email
+	RETURNING id`
+
+	var id int64
+	if err := pool.QueryRow(ctx, query, demoEmail, string(hash)).Scan(&id); err != nil {
+		return 0, fmt.Errorf("seed demo user: %w", err)
+	}
+
+	log.Printf("demo seller id=%d email=%s password=%s", id, demoEmail, demoPassword)
+	return id, nil
+}
+
+func seedListings(ctx context.Context, pool *pgxpool.Pool, sellerID int64) error {
+	var existing int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM listings WHERE seller_id = $1`, sellerID).Scan(&existing); err != nil {
+		return fmt.Errorf("count demo listings: %w", err)
+	}
+	if existing > 0 {
+		log.Printf("demo listings already present (%d), skipping", existing)
+		return nil
+	}
+
+	for _, l := range demoListings {
+		const query = `INSERT INTO listings (seller_id, title, details, price, type, location, status)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`
+
+		if _, err := pool.Exec(ctx, query, sellerID, l.title, l.details, l.price, l.category, l.location, l.status); err != nil {
+			return fmt.Errorf("seed listing %q: %w", l.title, err)
+		}
+	}
+
+	log.Printf("seeded %d demo listings", len(demoListings))
 	return nil
 }

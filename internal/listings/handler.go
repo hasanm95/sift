@@ -121,6 +121,43 @@ func (h *Handler) Remove(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+
+	filter := SearchFilter{
+		Query: q.Get("q"),
+		Type: q.Get("type"),
+		Location: q.Get("location"),
+	}
+
+	if minStr := q.Get("min_price"); minStr != "" {
+		val, err := strconv.ParseInt(minStr, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid min_price", http.StatusBadRequest)
+			return
+		}
+		filter.MinPrice = &val
+	}
+
+	if maxStr := q.Get("max_price"); maxStr != "" {
+		val, err := strconv.ParseInt(maxStr, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid max_price", http.StatusBadRequest)
+			return
+		}
+		filter.MaxPrice = &val
+	}
+
+	result, err := h.svc.Search(r.Context(), filter)
+
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest,err.Error())
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, result)
+}
+
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {

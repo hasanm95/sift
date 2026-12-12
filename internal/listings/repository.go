@@ -3,6 +3,8 @@ package listings
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -33,6 +35,7 @@ type RepositoryInterface interface {
 	Update(ctx context.Context, sellerID, id int64, f UpdateFields) (*Listing, error)
 	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
 	Remove(ctx context.Context, sellerID, id int64) error
+	Search(ctx context.Context, f SearchFilter) ([]SearchItem, error)
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -190,4 +193,59 @@ func (r *Repository) Remove(ctx context.Context, sellerID, id int64) error {
 	}
 
 	return nil
+}
+
+func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, error) {
+	var conditions []string
+	args := pgx.NamedArgs{}
+
+	conditions = append(conditions, "status = @status")
+	args["status"] = "active"
+
+	if f.Query != "" {
+		conditions = append(conditions, "Title ILIKE @query")
+		args["query"] = "%" + f.Query + "%"
+	}
+
+	if f.Type != "" {
+		conditions = append(conditions, "type = @type")
+		args["type"] = f.Type
+	}
+
+	if f.Location != "" {
+		conditions = append(conditions, "location = @location")
+		args["location"] = f.Location
+	}
+
+	if f.MinPrice != nil {
+		conditions = append(conditions, "price >= @min_price")
+		args["min_price"] = f.MinPrice
+	}
+
+	if f.MaxPrice != nil {
+		conditions = append(conditions, "price <= @max_price")
+		args["max_price"] = f.MaxPrice
+	}
+
+	query := "SELECT id, title, details, price, type, location FROM listings"
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	query += " ORDER BY created_at DESC, id DESC LIMIT 10"
+
+	rows, err := r.pool.Query(ctx, query, args)
+	if err != nil {
+		return nil, fmt.Errorf("querying items: %w", err)
+	}
+	defer rows.Close()
+
+	items, err := pgx.CollectRows(rows, pgx.RowToStructByName[SearchItem])
+
+	if err != nil {
+		return nil, fmt.Errorf("scanning items: %w", err)
+	}
+
+	return items, nil
 }

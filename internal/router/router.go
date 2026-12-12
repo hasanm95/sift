@@ -39,8 +39,9 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		r.Get("/categories", h.Categories.List)
 		r.Get("/locations", h.Locations.List)
 
-		// Listings
+		// Buyer Routes
 		r.Get("/listings/{id}", h.Listings.Get)
+		r.Get("/search", h.Listings.Search)
 	})
 
 	// Authenticated Routes
