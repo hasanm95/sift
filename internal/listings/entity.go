@@ -14,3 +14,8 @@ type Listing struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+type ListingOwnership struct {
+	SellerID int64
+	Status   string
+}

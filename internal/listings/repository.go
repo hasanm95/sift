@@ -15,6 +15,7 @@ var (
 	ErrNotFound        = errors.New("listing not found")
 	ErrInvalidCategory = errors.New("invalid category")
 	ErrInvalidLocation = errors.New("invalid location")
+	ErrListingNotFound = errors.New("listing not found")
 )
 
 type UpdateFields struct {
@@ -283,4 +284,22 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 	}
 
 	return items, nil
+}
+
+func (r *Repository) GetListingOwnership(ctx context.Context, listingID int64) (*ListingOwnership, error) {
+	const query = `
+		SELECT seller_id, status
+		FROM listings
+		WHERE id = $1
+	`
+	var info ListingOwnership
+	err := r.pool.QueryRow(ctx, query, listingID).Scan(&info.SellerID, &info.Status)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrListingNotFound
+		}
+		return nil, fmt.Errorf("get listing ownership: %w", err)
+	}
+
+	return &info, nil
 }
