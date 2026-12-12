@@ -10,26 +10,14 @@ import (
 	"time"
 
 	"github.com/hasanm95/sift/internal/database"
-	"github.com/hasanm95/sift/internal/queue"
+	"github.com/hasanm95/sift/internal/listings"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 )
 
-  type spyWorker struct {
-    	river.WorkerDefaults[queue.ProcessPhotoArgs] 
-    }
-
-func (w *spyWorker) Work(ctx context.Context, job *river.Job[queue.ProcessPhotoArgs]) error {
-	log.Printf("job received id=%d photo_id=%d attempt=%d/%d", job.ID, job.Args.PhotoID, job.Attempt, job.MaxAttempts)
-	return nil
-}
-func (w *spyWorker) Kind() string { 
-	return queue.ProcessPhotoArgs{}.Kind() 
-}
-
 func run() error {
- 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-    defer stop()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
 	dbURL := os.Getenv("DATABASE_URL")
 	pool, err := database.New(ctx, dbURL)
@@ -39,7 +27,7 @@ func run() error {
 	defer pool.Close()
 
 	workers := river.NewWorkers()
-	river.AddWorker(workers, &spyWorker{})
+	river.AddWorker(workers, listings.NewPhotoWorker())
 
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Workers: workers,
@@ -49,7 +37,7 @@ func run() error {
 			},
 		},
 	})
-   	if err != nil {
+	if err != nil {
 		return fmt.Errorf("init river client: %w", err)
 	}
 
