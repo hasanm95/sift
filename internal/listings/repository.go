@@ -12,11 +12,12 @@ import (
 )
 
 var (
-	ErrNotFound        = errors.New("listing not found")
-	ErrInvalidCategory = errors.New("invalid category")
-	ErrInvalidLocation = errors.New("invalid location")
-	ErrListingNotFound = errors.New("listing not found")
-	ErrForbidden       = errors.New("forbidden")
+	ErrNotFound          = errors.New("listing not found")
+	ErrInvalidCategory   = errors.New("invalid category")
+	ErrInvalidLocation   = errors.New("invalid location")
+	ErrForbidden         = errors.New("forbidden")
+	ErrPhotoLimitReached = errors.New("photo limit reached")
+	ErrListingNotActive  = errors.New("listing is not active")
 )
 
 type UpdateFields struct {
@@ -39,6 +40,7 @@ type RepositoryInterface interface {
 	Remove(ctx context.Context, sellerID, id int64) error
 	Search(ctx context.Context, f SearchFilter) ([]SearchItem, error)
 	GetListingOwnership(ctx context.Context, listingID int64) (*ListingOwnership, error)
+	CountPhotos(ctx context.Context, listingID int64) (int, error)
 	CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error)
 }
 
@@ -299,12 +301,23 @@ func (r *Repository) GetListingOwnership(ctx context.Context, listingID int64) (
 	err := r.pool.QueryRow(ctx, query, listingID).Scan(&info.SellerID, &info.Status)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrListingNotFound
+			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("get listing ownership: %w", err)
 	}
 
 	return &info, nil
+}
+
+func (r *Repository) CountPhotos(ctx context.Context, listingID int64) (int, error) {
+	const query = `SELECT count(*) FROM listing_photos WHERE listing_id = $1 AND status <> 'failed'`
+
+	var count int
+	if err := r.pool.QueryRow(ctx, query, listingID).Scan(&count); err != nil {
+		return 0, fmt.Errorf("count photos: %w", err)
+	}
+
+	return count, nil
 }
 
 func (r *Repository) CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error) {

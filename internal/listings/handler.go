@@ -2,6 +2,7 @@ package listings
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -191,19 +192,23 @@ func (h *Handler) ReserveUpload(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.svc.ReservePhotoUpload(r.Context(), sellerID, listingID, req.ContentType)
 	if err != nil {
 		switch {
-		case errors.Is(err, ErrListingNotFound):
+		case errors.Is(err, ErrNotFound):
 			httpx.Error(w, http.StatusNotFound, err.Error())
 		case errors.Is(err, ErrForbidden):
 			httpx.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrListingNotActive):
+			httpx.Error(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrPhotoLimitReached):
+			httpx.Error(w, http.StatusUnprocessableEntity, err.Error())
 		default:
-			httpx.Error(w, http.StatusInternalServerError, err.Error())
+			log.Printf("reserve photo upload: %v", err)
+			httpx.Error(w, http.StatusInternalServerError, "could not reserve photo upload")
 		}
 		return
 	}
 
 	httpx.JSON(w, http.StatusCreated, resp)
 }
-
 
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
@@ -219,9 +224,12 @@ func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, ErrForbidden):
+		httpx.Error(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, ErrInvalidCategory), errors.Is(err, ErrInvalidLocation):
 		httpx.Error(w, http.StatusUnprocessableEntity, err.Error())
 	default:
+		log.Printf("listings request failed: %v", err)
 		httpx.Error(w, http.StatusInternalServerError, "request failed")
 	}
 }

@@ -15,7 +15,7 @@ import (
 var ErrInvalidCursor = errors.New("invalid cursor")
 
 type Service struct {
-	repo RepositoryInterface
+	repo    RepositoryInterface
 	s3Store storage.ObjectStorage
 }
 
@@ -31,7 +31,7 @@ type ServiceInterface interface {
 
 func NewService(repo RepositoryInterface, s3Store storage.ObjectStorage) *Service {
 	return &Service{
-		repo: repo,
+		repo:    repo,
 		s3Store: s3Store,
 	}
 }
@@ -142,6 +142,9 @@ func decodeCursor(encoded string) (Cursor, error) {
 
 const (
 	defaultPresignExpiry = 15 * time.Minute
+	maxPhotosPerListing  = 10
+	listingStatusActive  = "active"
+	listingStatusRemoved = "removed"
 )
 
 func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error) {
@@ -150,21 +153,33 @@ func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID in
 		return nil, err
 	}
 
-	if listing.Status == "removed" {
-		return nil, ErrListingNotFound
+	if listing.Status == listingStatusRemoved {
+		return nil, ErrNotFound
+	}
+
+	if listing.Status != listingStatusActive {
+		return nil, ErrListingNotActive
 	}
 
 	if listing.SellerID != sellerID {
 		return nil, ErrForbidden
 	}
 
+	count, err := s.repo.CountPhotos(ctx, listingID)
+	if err != nil {
+		return nil, err
+	}
+	if count >= maxPhotosPerListing {
+		return nil, ErrPhotoLimitReached
+	}
+
 	originalKey := fmt.Sprintf("listings/%d/%s/original", listingID, uuid.NewString())
-	photo, err := s.repo.CreatePendingPhoto(ctx, listingID, originalKey)
+	uploadURL, err := s.s3Store.PresignPut(ctx, originalKey, contentType, defaultPresignExpiry)
 	if err != nil {
 		return nil, err
 	}
 
-	uploadURL, err := s.s3Store.PresignPut(ctx, originalKey, contentType, defaultPresignExpiry)
+	photo, err := s.repo.CreatePendingPhoto(ctx, listingID, originalKey)
 	if err != nil {
 		return nil, err
 	}

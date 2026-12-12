@@ -23,7 +23,7 @@ import (
 
 var (
 	tokenAuth *jwtauth.JWTAuth
-	s3Store *storage.S3Storage
+	s3Store   *storage.S3Storage
 )
 
 func main() {
