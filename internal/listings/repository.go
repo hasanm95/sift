@@ -211,13 +211,14 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 		// Combine full-text rank (weighted higher) + trigram word similarity for typos
 		rankExpr = `(
 			ts_rank_cd(search_vector, websearch_to_tsquery('english', @query)) * 2.0 +
-			word_similarity(@query, name)
+			word_similarity(@query, title)
 		)::real`
 
-		// Match either exact/stemmed full-text OR fuzzy trigram match (threshold 0.3)
+		// Full-text match OR fuzzy word-similarity match. "%>" uses
+		// pg_trgm.word_similarity_threshold and is backed by the GiST trigram index.
 		conditions = append(conditions, `(
 			search_vector @@ websearch_to_tsquery('english', @query)
-			OR word_similarity(@query, name) > 0.3
+			OR title %> @query
 		)`)
 		args["query"] = f.Query
 	}

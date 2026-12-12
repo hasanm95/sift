@@ -125,16 +125,16 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 
 	filter := SearchFilter{
-		Query: q.Get("q"),
-		Type: q.Get("type"),
-		Location: q.Get("location"),
+		Query:     q.Get("q"),
+		Type:      q.Get("type"),
+		Location:  q.Get("location"),
 		RawCursor: q.Get("cursor"),
 	}
 
 	if minStr := q.Get("min_price"); minStr != "" {
 		val, err := strconv.ParseInt(minStr, 10, 64)
 		if err != nil {
-			http.Error(w, "invalid min_price", http.StatusBadRequest)
+			httpx.Error(w, http.StatusBadRequest, "invalid min_price")
 			return
 		}
 		filter.MinPrice = &val
@@ -143,16 +143,28 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	if maxStr := q.Get("max_price"); maxStr != "" {
 		val, err := strconv.ParseInt(maxStr, 10, 64)
 		if err != nil {
-			http.Error(w, "invalid max_price", http.StatusBadRequest)
+			httpx.Error(w, http.StatusBadRequest, "invalid max_price")
 			return
 		}
 		filter.MaxPrice = &val
 	}
 
-	result, err := h.svc.Search(r.Context(), filter)
+	if limitStr := q.Get("limit"); limitStr != "" {
+		val, err := strconv.Atoi(limitStr)
+		if err != nil || val < 1 || val > 100 {
+			httpx.Error(w, http.StatusBadRequest, "limit must be between 1 and 100")
+			return
+		}
+		filter.Limit = val
+	}
 
+	result, err := h.svc.Search(r.Context(), filter)
 	if err != nil {
-		httpx.Error(w, http.StatusBadRequest,err.Error())
+		if errors.Is(err, ErrInvalidCursor) {
+			httpx.Error(w, http.StatusBadRequest, "invalid cursor")
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "search failed")
 		return
 	}
 

@@ -6,7 +6,7 @@ GENERATED ALWAYS AS (
     setweight(to_tsvector('english', coalesce('description', '')), 'B')
 ) STORED;
 
-CREATE INDEX idx_listings_search_vector ON listings USING GIN (search_vector)
+CREATE INDEX idx_listings_search_vector ON listings USING GIN (search_vector);
 
 -- +goose Down
 DROP COLUMN search_vector;

@@ -47,35 +47,35 @@ func (l *Listing) ToResponse() Response {
 }
 
 type SearchFilter struct {
-	Query    string  `validate:"omitempty,max=100"`
-	MinPrice *int64  `validate:"omitempty,gte=0"`
-	MaxPrice *int64  `validate:"omitempty,gte=0"`
-	Type string  `validate:"omitempty,alpha,max=50"`
-	Location string  `validate:"omitempty,alpha,max=50"`
-	Limit int     `validate:"gte=1,lte=100"`
-	Cursor *Cursor
+	Query     string `validate:"omitempty,max=100"`
+	MinPrice  *int64 `validate:"omitempty,gte=0"`
+	MaxPrice  *int64 `validate:"omitempty,gte=0"`
+	Type      string `validate:"omitempty,max=50"`
+	Location  string `validate:"omitempty,max=50"`
+	Limit     int    `validate:"gte=1,lte=100"`
+	Cursor    *Cursor
 	RawCursor string `validate:"omitempty,base64url"`
 }
 
 type Cursor struct {
-	Rank *float32 `json:"rank,omitempty"`
+	Rank      *float32  `json:"rank,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	ID        int64     `json:"id"`
 }
 
 type SearchItem struct {
-	ID        int64 `json:"id"`
-	Title     string `json:"title"`
-	Details   string `json:"details"`
-	Price     int64 `json:"price"`
-	Type      string `json:"type"`
-	Location  string `json:"location"`
+	ID        int64     `json:"id"`
+	Title     string    `json:"title"`
+	Details   string    `json:"details"`
+	Price     int64     `json:"price"`
+	Type      string    `json:"type"`
+	Location  string    `json:"location"`
 	CreatedAt time.Time `json:"created_at"`
-	Rank float32 `json:"-"`
+	Rank      float32   `json:"-"`
 }
 
 type SearchResult struct {
-	Items []SearchItem `json:"data"`
-	NextCursor string `json:"next_cursor,omitempty"`
-	HasMore bool `json:"has_more"`
+	Items      []SearchItem `json:"data"`
+	NextCursor string       `json:"next_cursor,omitempty"`
+	HasMore    bool         `json:"has_more"`
 }

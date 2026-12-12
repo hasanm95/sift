@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
+
+var ErrInvalidCursor = errors.New("invalid cursor")
 
 type Service struct {
 	repo RepositoryInterface
@@ -57,7 +60,7 @@ func (s *Service) Remove(ctx context.Context, sellerID, id int64) error {
 	return s.repo.Remove(ctx, sellerID, id)
 }
 
-func (s *Service) Search (ctx context.Context, filter SearchFilter) (SearchResult, error) {
+func (s *Service) Search(ctx context.Context, filter SearchFilter) (SearchResult, error) {
 	if filter.Limit == 0 {
 		filter.Limit = 10
 	}
@@ -65,7 +68,10 @@ func (s *Service) Search (ctx context.Context, filter SearchFilter) (SearchResul
 	if filter.RawCursor != "" {
 		cursor, err := decodeCursor(filter.RawCursor)
 		if err != nil {
-			return SearchResult{}, fmt.Errorf("invalid cursor: %w", err)
+			return SearchResult{}, fmt.Errorf("%w: %v", ErrInvalidCursor, err)
+		}
+		if filter.Query != "" && cursor.Rank == nil {
+			return SearchResult{}, fmt.Errorf("%w: missing rank for text query", ErrInvalidCursor)
 		}
 		filter.Cursor = &cursor
 	}
@@ -100,12 +106,12 @@ func (s *Service) Search (ctx context.Context, filter SearchFilter) (SearchResul
 	}
 
 	result := SearchResult{
-		Items: items,
-		HasMore: hasMore,
+		Items:      items,
+		HasMore:    hasMore,
 		NextCursor: nextCursor,
 	}
 
-	return result, err
+	return result, nil
 }
 
 func encodeCursor(c Cursor) string {
