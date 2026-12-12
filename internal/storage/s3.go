@@ -21,6 +21,7 @@ type ObjectMetadata struct {
 type ObjectStorage interface {
 	PresignPut(ctx context.Context, key, contentType string, expires time.Duration) (string, error)
 	HeadObject(ctx context.Context, key string) (*ObjectMetadata, error)
+	DeleteObject(ctx context.Context, key string) error
 }
 
 var (
@@ -115,3 +116,13 @@ func (s *S3Storage) HeadObject(ctx context.Context, key string) (*ObjectMetadata
 	}, nil
 }
 
+func (s *S3Storage) DeleteObject(ctx context.Context, key string) error {
+	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return fmt.Errorf("delete object: %w", err)
+	}
+	return nil
+}
