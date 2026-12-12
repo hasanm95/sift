@@ -195,9 +195,27 @@ func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID in
 
 func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error {
 	// 1. Check photo ownership
-	_, err := s.repo.GetPhotoWithOwnership(ctx, listingID, photoID)
+	photo, err := s.repo.GetPhotoWithOwnership(ctx, listingID, photoID)
 	if err != nil {
 		return err
+	}
+
+	if photo.ListingStatus == listingStatusRemoved {
+		return ErrListingNotFound
+	}
+
+	if photo.SellerID != sellerID {
+		return ErrForbidden
+	}
+
+	// Idempotency: already queued or finished
+	if photo.Status == PhotoStatusProcessing || photo.Status == PhotoStatusReady {
+		return nil
+	}
+
+	// Conflict: already failed
+	if photo.Status == PhotoStatusFailed {
+		return ErrPhotoFailed
 	}
 
 	// return
