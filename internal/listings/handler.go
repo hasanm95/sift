@@ -171,6 +171,40 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, result)
 }
 
+func (h *Handler) ReserveUpload(w http.ResponseWriter, r *http.Request) {
+	sellerID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	listingID, ok := listingID(w, r)
+	if !ok {
+		return
+	}
+
+	var req ReservePhotoRequest
+	if !httpx.DecodeAndValidate(w, r, &req) {
+		return
+	}
+
+	resp, err := h.svc.ReservePhotoUpload(r.Context(), sellerID, listingID, req.ContentType)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrListingNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbidden):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		default:
+			httpx.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, resp)
+}
+
+
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {

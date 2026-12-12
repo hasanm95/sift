@@ -16,6 +16,7 @@ var (
 	ErrInvalidCategory = errors.New("invalid category")
 	ErrInvalidLocation = errors.New("invalid location")
 	ErrListingNotFound = errors.New("listing not found")
+	ErrForbidden       = errors.New("forbidden")
 )
 
 type UpdateFields struct {
@@ -37,6 +38,8 @@ type RepositoryInterface interface {
 	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
 	Remove(ctx context.Context, sellerID, id int64) error
 	Search(ctx context.Context, f SearchFilter) ([]SearchItem, error)
+	GetListingOwnership(ctx context.Context, listingID int64) (*ListingOwnership, error)
+	CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error)
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {

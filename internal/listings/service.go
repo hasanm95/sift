@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/hasanm95/sift/internal/storage"
 )
 
@@ -24,6 +26,7 @@ type ServiceInterface interface {
 	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
 	Remove(ctx context.Context, sellerID, id int64) error
 	Search(ctx context.Context, f SearchFilter) (SearchResult, error)
+	ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error)
 }
 
 func NewService(repo RepositoryInterface, s3Store storage.ObjectStorage) *Service {
@@ -135,4 +138,41 @@ func decodeCursor(encoded string) (Cursor, error) {
 		return c, err
 	}
 	return c, nil
+}
+
+const (
+	defaultPresignExpiry = 15 * time.Minute
+)
+
+func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error) {
+	listing, err := s.repo.GetListingOwnership(ctx, listingID)
+	if err != nil {
+		return nil, err
+	}
+
+	if listing.Status == "removed" {
+		return nil, ErrListingNotFound
+	}
+
+	if listing.SellerID != sellerID {
+		return nil, ErrForbidden
+	}
+
+	originalKey := fmt.Sprintf("listings/%d/%s/original", listingID, uuid.NewString())
+	photo, err := s.repo.CreatePendingPhoto(ctx, listingID, originalKey)
+	if err != nil {
+		return nil, err
+	}
+
+	uploadURL, err := s.s3Store.PresignPut(ctx, originalKey, contentType, defaultPresignExpiry)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ReservePhotoResponse{
+		PhotoID:   photo.ID,
+		UploadURL: uploadURL,
+		Method:    "PUT",
+		ExpiresIn: int(defaultPresignExpiry.Seconds()),
+	}, nil
 }
