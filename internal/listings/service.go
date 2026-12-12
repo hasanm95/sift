@@ -1,6 +1,11 @@
 package listings
 
-import "context"
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+)
 
 type Service struct {
 	repo RepositoryInterface
@@ -12,7 +17,7 @@ type ServiceInterface interface {
 	Update(ctx context.Context, sellerID, id int64, req UpdateRequest) (*Listing, error)
 	MarkSold(ctx context.Context, sellerID, id int64) (*Listing, error)
 	Remove(ctx context.Context, sellerID, id int64) error
-	Search(ctx context.Context, f SearchFilter) (*SearchResult, error)
+	Search(ctx context.Context, f SearchFilter) (SearchResult, error)
 }
 
 func NewService(repo RepositoryInterface) *Service {
@@ -52,12 +57,64 @@ func (s *Service) Remove(ctx context.Context, sellerID, id int64) error {
 	return s.repo.Remove(ctx, sellerID, id)
 }
 
-func (s *Service) Search (ctx context.Context, filter SearchFilter) (*SearchResult, error) {
-	searchItems, err := s.repo.Search(ctx, filter)
-
-	result := &SearchResult{
-		Items: searchItems,
+func (s *Service) Search (ctx context.Context, filter SearchFilter) (SearchResult, error) {
+	if filter.Limit == 0 {
+		filter.Limit = 10
 	}
 
+	if filter.RawCursor != "" {
+		cursor, err := decodeCursor(filter.RawCursor)
+		if err != nil {
+			return SearchResult{}, fmt.Errorf("invalid cursor: %w", err)
+		}
+		filter.Cursor = &cursor
+	}
+
+	requestedLimit := filter.Limit
+	// Fetch 1 extra item to check if there is a next page
+	filter.Limit = requestedLimit + 1
+
+	items, err := s.repo.Search(ctx, filter)
+	if err != nil {
+		return SearchResult{}, err
+	}
+
+	var hasMore bool
+	var nextCursor string
+
+	if len(items) > requestedLimit {
+		hasMore = true
+		items = items[:requestedLimit] // Trim the extra lookahead item
+		lastItem := items[len(items)-1]
+		nextCursor = encodeCursor(Cursor{
+			CreatedAt: lastItem.CreatedAt,
+			ID:        lastItem.ID,
+		})
+	}
+
+	result := SearchResult{
+		Items: items,
+		HasMore: hasMore,
+		NextCursor: nextCursor,
+	}
+
+
 	return result, err
+}
+
+func encodeCursor(c Cursor) string {
+	b, _ := json.Marshal(c)
+	return base64.URLEncoding.EncodeToString(b)
+}
+
+func decodeCursor(encoded string) (Cursor, error) {
+	var c Cursor
+	b, err := base64.URLEncoding.DecodeString(encoded)
+	if err != nil {
+		return c, err
+	}
+	if err := json.Unmarshal(b, &c); err != nil {
+		return c, err
+	}
+	return c, nil
 }

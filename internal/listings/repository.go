@@ -197,10 +197,19 @@ func (r *Repository) Remove(ctx context.Context, sellerID, id int64) error {
 
 func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, error) {
 	var conditions []string
-	args := pgx.NamedArgs{}
+	args := pgx.NamedArgs{
+		"limit": f.Limit,
+	}
 
 	conditions = append(conditions, "status = @status")
 	args["status"] = "active"
+
+	if f.Cursor != nil {
+		// Keyset pagination condition for descending order
+		conditions = append(conditions, "(created_at, id) < (@cursor_created_at, @cursor_id)")
+		args["cursor_created_at"] = f.Cursor.CreatedAt
+		args["cursor_id"] = f.Cursor.ID
+	}
 
 	if f.Query != "" {
 		conditions = append(conditions, "Title ILIKE @query")
@@ -227,13 +236,13 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 		args["max_price"] = f.MaxPrice
 	}
 
-	query := "SELECT id, title, details, price, type, location FROM listings"
+	query := "SELECT id, title, details, price, type, location, created_at FROM listings"
 
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
 	}
 
-	query += " ORDER BY created_at DESC, id DESC LIMIT 10"
+	query += " ORDER BY created_at DESC, id DESC LIMIT @limit"
 
 	rows, err := r.pool.Query(ctx, query, args)
 	if err != nil {

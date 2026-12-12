@@ -10,6 +10,7 @@ import (
 
 	"github.com/hasanm95/sift/internal/database"
 	"github.com/hasanm95/sift/internal/reference"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -81,6 +82,22 @@ var demoListings = []listingSeed{
 	{"Weber gas grill", "Two burners, cover and tools included.", "home-garden", "Berlin", 18000, "active"},
 	{"Monstera plant", "Large and healthy, about 1.2m tall, pot included.", "home-garden", "Cologne", 4500, "active"},
 }
+
+const targetListings = 300
+
+var (
+	adjectives = []string{"Vintage", "Modern", "Used", "New", "Refurbished", "Compact", "Large", "Portable", "Premium", "Budget"}
+	nouns      = map[string][]string{
+		"vehicles":    {"car", "bike", "scooter", "motorcycle"},
+		"electronics": {"laptop", "phone", "tablet", "camera", "monitor"},
+		"furniture":   {"chair", "table", "sofa", "shelf", "desk"},
+		"clothing":    {"jacket", "jeans", "shoes", "coat", "dress"},
+		"sports":      {"bicycle", "racket", "treadmill", "dumbbell", "mat"},
+		"books":       {"novel", "textbook", "cookbook", "guide", "comic"},
+		"home-garden": {"grill", "hose", "plant", "lamp", "vase"},
+		"other":       {"misc item", "bundle", "box", "set", "kit"},
+	}
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -154,20 +171,54 @@ func seedListings(ctx context.Context, pool *pgxpool.Pool, sellerID int64) error
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM listings WHERE seller_id = $1`, sellerID).Scan(&existing); err != nil {
 		return fmt.Errorf("count demo listings: %w", err)
 	}
-	if existing > 0 {
-		log.Printf("demo listings already present (%d), skipping", existing)
+	if existing >= targetListings {
+		log.Printf("%d listings already present (target %d), skipping", existing, targetListings)
 		return nil
 	}
 
-	for _, l := range demoListings {
-		const query = `INSERT INTO listings (seller_id, title, details, price, type, location, status)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`
+	const query = `INSERT INTO listings (seller_id, title, details, price, type, location, status, created_at)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
 
-		if _, err := pool.Exec(ctx, query, sellerID, l.title, l.details, l.price, l.category, l.location, l.status); err != nil {
-			return fmt.Errorf("seed listing %q: %w", l.title, err)
+	base := time.Now()
+	batch := &pgx.Batch{}
+
+	if existing == 0 {
+		for i, l := range demoListings {
+			createdAt := base.Add(-time.Duration(i) * time.Minute)
+			batch.Queue(query, sellerID, l.title, l.details, l.price, l.category, l.location, l.status, createdAt)
+		}
+		existing = len(demoListings)
+	}
+
+	for i := existing; i < targetListings; i++ {
+		category := categories[i%len(categories)]
+		location := locations[i%len(locations)]
+		nounList := nouns[category]
+
+		title := fmt.Sprintf("%s %s %d", adjectives[i%len(adjectives)], nounList[i%len(nounList)], i)
+		details := fmt.Sprintf("Demo listing #%d seeded for pagination testing.", i)
+		price := int64((i%400 + 1) * 250)
+		status := "active"
+		switch {
+		case i%23 == 0:
+			status = "removed"
+		case i%17 == 0:
+			status = "sold"
+		}
+		createdAt := base.Add(-time.Duration(i) * time.Minute)
+
+		batch.Queue(query, sellerID, title, details, price, category, location, status, createdAt)
+	}
+
+	results := pool.SendBatch(ctx, batch)
+	defer results.Close()
+
+	for i := 0; i < batch.Len(); i++ {
+		if _, err := results.Exec(); err != nil {
+			return fmt.Errorf("seed listing batch: %w", err)
 		}
 	}
 
-	log.Printf("seeded %d demo listings", len(demoListings))
+	log.Printf("seeded listings to reach %d (added %d)", targetListings, batch.Len())
 	return nil
 }

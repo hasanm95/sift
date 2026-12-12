@@ -128,6 +128,7 @@ func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
 		Query: q.Get("q"),
 		Type: q.Get("type"),
 		Location: q.Get("location"),
+		RawCursor: q.Get("cursor"),
 	}
 
 	if minStr := q.Get("min_price"); minStr != "" {

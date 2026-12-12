@@ -52,17 +52,28 @@ type SearchFilter struct {
 	MaxPrice *int64  `validate:"omitempty,gte=0"`
 	Type string  `validate:"omitempty,alpha,max=50"`
 	Location string  `validate:"omitempty,alpha,max=50"`
+	Limit int     `validate:"gte=1,lte=100"`
+	Cursor *Cursor
+	RawCursor string `validate:"omitempty,base64url"`
+}
+
+type Cursor struct {
+	CreatedAt time.Time `json:"created_at"`
+	ID        int64     `json:"id"`
 }
 
 type SearchItem struct {
-	ID        int64
-	Title     string
-	Details   string
-	Price     int64
-	Type      string
-	Location  string
+	ID        int64 `json:"id"`
+	Title     string `json:"title"`
+	Details   string `json:"details"`
+	Price     int64 `json:"price"`
+	Type      string `json:"type"`
+	Location  string `json:"location"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type SearchResult struct {
-	Items []SearchItem
+	Items []SearchItem `json:"data"`
+	NextCursor string `json:"next_cursor,omitempty"`
+	HasMore bool `json:"has_more"`
 }
