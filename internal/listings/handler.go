@@ -222,13 +222,13 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	photoId, err := strconv.ParseInt(chi.URLParam(r, "photoId"), 10, 64)
-	if err != nil || photoId <= 0 {
+	photoID, err := strconv.ParseInt(chi.URLParam(r, "photoId"), 10, 64)
+	if err != nil || photoID <= 0 {
 		httpx.Error(w, http.StatusBadRequest, "invalid photo id")
 		return
 	}
 
-	err = h.svc.CompletePhotoUpload(r.Context(), sellerID, listingID, photoId)
+	err = h.svc.CompletePhotoUpload(r.Context(), sellerID, listingID, photoID)
 	if err != nil {
 		httpx.Error(w, http.StatusBadRequest, err.Error())
 	}

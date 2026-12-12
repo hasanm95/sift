@@ -18,6 +18,7 @@ var (
 	ErrForbidden         = errors.New("forbidden")
 	ErrPhotoLimitReached = errors.New("photo limit reached")
 	ErrListingNotActive  = errors.New("listing is not active")
+	ErrPhotoNotFound     = errors.New("photo not found")
 )
 
 type UpdateFields struct {
@@ -42,6 +43,7 @@ type RepositoryInterface interface {
 	GetListingOwnership(ctx context.Context, listingID int64) (*ListingOwnership, error)
 	CountPhotos(ctx context.Context, listingID int64) (int, error)
 	CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error)
+	GetPhotoWithOwnership(ctx context.Context, listingID, photoID int64) (*PhotoWithOwnership, error)
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -347,4 +349,38 @@ func (r *Repository) CreatePendingPhoto(ctx context.Context, listingID int64, or
 	}
 
 	return &photo, nil
+}
+
+func (r *Repository) GetPhotoWithOwnership(ctx context.Context, listingID, photoID int64) (*PhotoWithOwnership, error) {
+	query := `
+		SELECT 
+			lp.id,
+			lp.listing_id,
+			lp.status,
+			lp.original_key,
+			l.seller_id,
+			l.status
+		FROM listing_photos lp
+		LEFT JOIN listings l ON l.id = lp.listing_id
+		WHERE lp.id = $1 AND lp.listing_id = $2
+	`
+
+	var res PhotoWithOwnership
+	err := r.pool.QueryRow(ctx, query, photoID, listingID).Scan(
+		&res.PhotoID,
+		&res.ListingID,
+		&res.Status,
+		&res.OriginalKey,
+		&res.SellerID,
+		&res.ListingStatus,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrPhotoNotFound
+		}
+		return nil, fmt.Errorf("get photo with ownership: %w", err)
+	}
+
+	return &res, nil
 }

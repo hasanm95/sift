@@ -89,7 +89,7 @@ func (s *S3Storage) PresignPut(ctx context.Context, key, contentType string, exp
 func (s *S3Storage) HeadObject(ctx context.Context, key string) (*ObjectMetadata, error) {
 	out, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
 		Bucket: aws.String(s.bucket),
-		Key: aws.String(key),
+		Key:    aws.String(key),
 	})
 
 	if err != nil {

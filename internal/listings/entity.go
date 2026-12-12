@@ -41,3 +41,12 @@ type ListingPhoto struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
+
+type PhotoWithOwnership struct {
+	PhotoID       int64
+	ListingID     int64
+	Status        PhotoStatus
+	OriginalKey   string
+	SellerID      int64
+	ListingStatus string
+}

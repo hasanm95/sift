@@ -27,7 +27,7 @@ type ServiceInterface interface {
 	Remove(ctx context.Context, sellerID, id int64) error
 	Search(ctx context.Context, f SearchFilter) (SearchResult, error)
 	ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error)
-	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoId int64) (error)
+	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error
 }
 
 func NewService(repo RepositoryInterface, s3Store storage.ObjectStorage) *Service {
@@ -193,6 +193,13 @@ func (s *Service) ReservePhotoUpload(ctx context.Context, sellerID, listingID in
 	}, nil
 }
 
-func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoId int64) (error) {
-	return  nil
+func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error {
+	// 1. Check photo ownership
+	_, err := s.repo.GetPhotoWithOwnership(ctx, listingID, photoID)
+	if err != nil {
+		return err
+	}
+
+	// return
+	return nil
 }
