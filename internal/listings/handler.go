@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/hasanm95/sift/internal/auth"
 	"github.com/hasanm95/sift/internal/httpx"
+	"github.com/hasanm95/sift/internal/storage"
 )
 
 type Handler struct {
@@ -230,8 +231,23 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 
 	err = h.svc.CompletePhotoUpload(r.Context(), sellerID, listingID, photoID)
 	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, err.Error())
+		switch {
+		case errors.Is(err, ErrPhotoNotFound), errors.Is(err, ErrListingNotFound), errors.Is(err, ErrNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbidden):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrPhotoFailed):
+			httpx.Error(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrInvalidUpload), errors.Is(err, storage.ErrObjectNotFound):
+			httpx.Error(w, http.StatusUnprocessableEntity, err.Error())
+		default:
+			log.Printf("complete photo upload: %v", err)
+			httpx.Error(w, http.StatusInternalServerError, "could not complete photo upload")
+		}
+		return
 	}
+
+	w.WriteHeader(http.StatusAccepted)
 }
 
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
