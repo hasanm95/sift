@@ -19,11 +19,15 @@ import (
 	"github.com/hasanm95/sift/internal/reference"
 	"github.com/hasanm95/sift/internal/router"
 	"github.com/hasanm95/sift/internal/storage"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 )
 
 var (
-	tokenAuth *jwtauth.JWTAuth
-	s3Store   *storage.S3Storage
+	tokenAuth   *jwtauth.JWTAuth
+	s3Store     *storage.S3Storage
+	riverClient *river.Client[pgx.Tx]
 )
 
 func main() {
@@ -73,8 +77,16 @@ func run() error {
 		return fmt.Errorf("init s3 storage: %w", err)
 	}
 
+	// Initialize insert-only River client for enqueueing jobs from the API
+	riverClient, err = river.NewClient(riverpgxv5.New(pool), &river.Config{})
+	if err != nil {
+		return fmt.Errorf("init river client: %w", err)
+	}
+
 	// Listings
-	listingHandler := listings.NewHandler(listings.NewService(listings.NewRepository(pool), s3Store))
+	listingRepo := listings.NewRepository(pool)
+	listingSvc := listings.NewService(listingRepo, s3Store, riverClient)
+	listingHandler := listings.NewHandler(listingSvc)
 
 	// Health
 	healthHandler := health.NewHandler(pool)

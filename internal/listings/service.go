@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hasanm95/sift/internal/storage"
+	"github.com/jackc/pgx/v5"
+	"github.com/riverqueue/river"
 )
 
 var ErrInvalidCursor = errors.New("invalid cursor")
@@ -17,6 +19,7 @@ var ErrInvalidCursor = errors.New("invalid cursor")
 type Service struct {
 	repo    RepositoryInterface
 	storage storage.ObjectStorage
+	riverClient *river.Client[pgx.Tx]
 }
 
 type ServiceInterface interface {
@@ -30,10 +33,11 @@ type ServiceInterface interface {
 	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error
 }
 
-func NewService(repo RepositoryInterface, storage storage.ObjectStorage) *Service {
+func NewService(repo RepositoryInterface, storage storage.ObjectStorage, riverClient *river.Client[pgx.Tx]) *Service {
 	return &Service{
 		repo:    repo,
 		storage: storage,
+		riverClient: riverClient,
 	}
 }
 
@@ -241,6 +245,7 @@ func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, 
 		return fmt.Errorf("%w: unsupported content type %q", ErrInvalidUpload, meta.ContentType)
 	}
 
+	// Atomic DB transition (pending -> processing) + River job insert
 
 	// return
 	return nil

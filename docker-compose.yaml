@@ -7,12 +7,13 @@ services:
     volumes:
       - ./:/app
       - /app/tmp
-    command: ["goose", "up"]
+    command: ["sh", "-c", "goose up && go run ./cmd/migrate"]
     restart: "no"
     environment:
       - GOOSE_DRIVER=postgres
       - GOOSE_DBSTRING=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
       - GOOSE_MIGRATION_DIR=/app/migrations
+      - DATABASE_URL=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
     depends_on:
       db:
         condition: service_healthy
