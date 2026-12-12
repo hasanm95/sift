@@ -205,17 +205,29 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 	args["status"] = "active"
 
 	hasSearch := f.Query != ""
-	rankSelect := "0::real AS rank"
+	rankExpr := "0::real"
 
 	if hasSearch {
-		rankSelect = "ts_rank_cd(search_vector, websearch_to_tsquery('english', @query)) AS rank"
-		conditions = append(conditions, "search_vector @@ websearch_to_tsquery('english', @query)")
+		// Combine full-text rank (weighted higher) + trigram word similarity for typos
+		rankExpr = `(
+			ts_rank_cd(search_vector, websearch_to_tsquery('english', @query)) * 2.0 +
+			word_similarity(@query, name)
+		)::real`
+
+		// Match either exact/stemmed full-text OR fuzzy trigram match (threshold 0.3)
+		conditions = append(conditions, `(
+			search_vector @@ websearch_to_tsquery('english', @query)
+			OR word_similarity(@query, name) > 0.3
+		)`)
 		args["query"] = f.Query
 	}
 
 	if f.Cursor != nil {
 		if hasSearch && f.Cursor.Rank != nil {
-			conditions = append(conditions, "(ts_rank_cd(search_vector, websearch_to_tsquery('english', @query)), created_at, id) < (@cursor_rank, @cursor_created_at, @cursor_id)")
+			conditions = append(conditions, fmt.Sprintf(
+				"(%s, created_at, id) < (@cursor_rank, @cursor_created_at, @cursor_id)",
+				rankExpr,
+			))
 			args["cursor_rank"] = *f.Cursor.Rank
 		} else {
 			conditions = append(conditions, "(created_at, id) < (@cursor_created_at, @cursor_id)")
@@ -245,7 +257,7 @@ func (r *Repository) Search(ctx context.Context, f SearchFilter) ([]SearchItem, 
 		args["max_price"] = f.MaxPrice
 	}
 
-	query := fmt.Sprintf("SELECT id, title, details, price, type, location, created_at, %s FROM listings", rankSelect)
+	query := fmt.Sprintf("SELECT id, title, details, price, type, location, created_at, %s AS rank FROM listings", rankExpr)
 
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
