@@ -3,6 +3,7 @@ package listings
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/jpeg"
@@ -47,7 +48,11 @@ func (w *PhotoWorker) Work(ctx context.Context, job *river.Job[queue.ProcessPhot
 
 	data, err := w.storage.GetObject(ctx, photo.OriginalKey)
 	if err != nil {
-		return err
+		if errors.Is(err, storage.ErrObjectNotFound) {
+			_ = w.repo.MarkPhotoFailed(ctx, photo.ID)
+			return nil //nolint:nilerr // the upload never landed; retrying cannot succeed
+		}
+		return w.retryOrFail(ctx, job, photo.ID, err)
 	}
 
 	img, _, err := image.Decode(bytes.NewReader(data))

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/hasanm95/sift/internal/queue"
 	"github.com/jackc/pgx/v5"
@@ -54,6 +55,7 @@ type RepositoryInterface interface {
 	GetPhotoByID(ctx context.Context, photoID int64) (*ListingPhoto, error)
 	MarkPhotoFailed(ctx context.Context, photoID int64) error
 	MarkPhotoReady(ctx context.Context, photoID int64, displayKey string, width, height, size int32) error
+	ListStalePendingPhotos(ctx context.Context, olderThan time.Duration) ([]ListingPhoto, error)
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -419,7 +421,7 @@ func (r *Repository) MarkProcessingAndEnqueue(ctx context.Context, riverClient *
 
 	_, err = riverClient.InsertTx(ctx, tx, queue.ProcessPhotoArgs{
 		PhotoID: photoID,
-	}, nil)
+	}, &river.InsertOpts{MaxAttempts: 5})
 
 	if err != nil {
 		return fmt.Errorf("insert river job: %w", err)
@@ -478,4 +480,34 @@ func (r *Repository) MarkPhotoReady(ctx context.Context, photoID int64, displayK
 	}
 
 	return nil
+}
+
+func (r *Repository) ListStalePendingPhotos(ctx context.Context, olderThan time.Duration) ([]ListingPhoto, error) {
+	const query = `
+		SELECT id, listing_id, status, original_key
+		FROM listing_photos
+		WHERE status = 'pending' AND created_at < now() - make_interval(secs => $1)
+		ORDER BY id
+		LIMIT 100
+	`
+
+	rows, err := r.pool.Query(ctx, query, int64(olderThan.Seconds()))
+	if err != nil {
+		return nil, fmt.Errorf("list stale photos: %w", err)
+	}
+	defer rows.Close()
+
+	photos := make([]ListingPhoto, 0)
+	for rows.Next() {
+		var photo ListingPhoto
+		if err := rows.Scan(&photo.ID, &photo.ListingID, &photo.Status, &photo.OriginalKey); err != nil {
+			return nil, fmt.Errorf("scan stale photo: %w", err)
+		}
+		photos = append(photos, photo)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate stale photos: %w", err)
+	}
+
+	return photos, nil
 }

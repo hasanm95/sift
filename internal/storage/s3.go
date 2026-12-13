@@ -151,7 +151,8 @@ func (s *S3Storage) GetObject(ctx context.Context, key string) ([]byte, error) {
 	})
 	if err != nil {
 		var notFound *types.NotFound
-		if errors.As(err, &notFound) {
+		var noSuchKey *types.NoSuchKey
+		if errors.As(err, &notFound) || errors.As(err, &noSuchKey) {
 			return nil, ErrObjectNotFound
 		}
 		return nil, fmt.Errorf("get object: %w", err)
