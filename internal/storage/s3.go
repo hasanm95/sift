@@ -1,9 +1,11 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -21,6 +23,8 @@ type ObjectMetadata struct {
 type ObjectStorage interface {
 	PresignPut(ctx context.Context, key, contentType string, expires time.Duration) (string, error)
 	HeadObject(ctx context.Context, key string) (*ObjectMetadata, error)
+	GetObject(ctx context.Context, key string) ([]byte, error)
+	PutObject(ctx context.Context, key string, data []byte, contentType string) error
 	DeleteObject(ctx context.Context, key string) error
 }
 
@@ -137,5 +141,41 @@ func (s *S3Storage) DeleteObject(ctx context.Context, key string) error {
 	if err != nil {
 		return fmt.Errorf("delete object: %w", err)
 	}
+	return nil
+}
+
+func (s *S3Storage) GetObject(ctx context.Context, key string) ([]byte, error) {
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		var notFound *types.NotFound
+		if errors.As(err, &notFound) {
+			return nil, ErrObjectNotFound
+		}
+		return nil, fmt.Errorf("get object: %w", err)
+	}
+	defer func() { _ = out.Body.Close() }()
+
+	data, err := io.ReadAll(out.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read object: %w", err)
+	}
+
+	return data, nil
+}
+
+func (s *S3Storage) PutObject(ctx context.Context, key string, data []byte, contentType string) error {
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:      aws.String(s.bucket),
+		Key:         aws.String(key),
+		Body:        bytes.NewReader(data),
+		ContentType: aws.String(contentType),
+	})
+	if err != nil {
+		return fmt.Errorf("put object: %w", err)
+	}
+
 	return nil
 }

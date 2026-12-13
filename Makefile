@@ -1,9 +1,14 @@
+-include .env
+export
+
 .PHONY: run run-worker build fmt vet test lint migrate seed up down
 
 run:
 	go run ./cmd/api
 
 run-worker:
+	DATABASE_URL=postgres://$(DB_USER):$(DB_PASSWORD)@localhost:5433/$(DB_NAME) \
+	S3_ENDPOINT=http://localhost:9000 \
 	go run ./cmd/worker
 
 build:

@@ -23,7 +23,7 @@ var (
 	ErrPhotoNotFound     = errors.New("photo not found")
 	ErrListingNotFound   = errors.New("listing not found")
 	ErrPhotoFailed       = errors.New("photo upload failed")
-	ErrInvalidUpload = errors.New("invalid upload")
+	ErrInvalidUpload     = errors.New("invalid upload")
 	ErrInvalidTransition = errors.New("photo is not in pending state")
 )
 
@@ -50,7 +50,10 @@ type RepositoryInterface interface {
 	CountPhotos(ctx context.Context, listingID int64) (int, error)
 	CreatePendingPhoto(ctx context.Context, listingID int64, originalKey string) (*ListingPhoto, error)
 	GetPhotoWithOwnership(ctx context.Context, listingID, photoID int64) (*PhotoWithOwnership, error)
-	MarkProcessingAndEnqueue(ctx context.Context, riverClient *river.Client[pgx.Tx], photoID int64) (error)
+	MarkProcessingAndEnqueue(ctx context.Context, riverClient *river.Client[pgx.Tx], photoID int64) error
+	GetPhotoByID(ctx context.Context, photoID int64) (*ListingPhoto, error)
+	MarkPhotoFailed(ctx context.Context, photoID int64) error
+	MarkPhotoReady(ctx context.Context, photoID int64, displayKey string, width, height, size int32) error
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -392,7 +395,7 @@ func (r *Repository) GetPhotoWithOwnership(ctx context.Context, listingID, photo
 	return &res, nil
 }
 
-func (r *Repository) MarkProcessingAndEnqueue(ctx context.Context, riverClient *river.Client[pgx.Tx], photoID int64) (error) {
+func (r *Repository) MarkProcessingAndEnqueue(ctx context.Context, riverClient *river.Client[pgx.Tx], photoID int64) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
@@ -424,6 +427,54 @@ func (r *Repository) MarkProcessingAndEnqueue(ctx context.Context, riverClient *
 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit tx: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Repository) GetPhotoByID(ctx context.Context, photoID int64) (*ListingPhoto, error) {
+	const query = `SELECT id, listing_id, status, original_key FROM listing_photos WHERE id = $1`
+
+	var photo ListingPhoto
+	err := r.pool.QueryRow(ctx, query, photoID).Scan(
+		&photo.ID,
+		&photo.ListingID,
+		&photo.Status,
+		&photo.OriginalKey,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrPhotoNotFound
+		}
+		return nil, fmt.Errorf("get photo: %w", err)
+	}
+
+	return &photo, nil
+}
+
+func (r *Repository) MarkPhotoFailed(ctx context.Context, photoID int64) error {
+	const query = `UPDATE listing_photos SET status = 'failed', updated_at = now() WHERE id = $1`
+
+	if _, err := r.pool.Exec(ctx, query, photoID); err != nil {
+		return fmt.Errorf("mark photo failed: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Repository) MarkPhotoReady(ctx context.Context, photoID int64, displayKey string, width, height, size int32) error {
+	const query = `
+		UPDATE listing_photos
+		SET status = 'ready', display_key = $2, width = $3, height = $4, bytes = $5, updated_at = now()
+		WHERE id = $1
+	`
+
+	tag, err := r.pool.Exec(ctx, query, photoID, displayKey, width, height, size)
+	if err != nil {
+		return fmt.Errorf("mark photo ready: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPhotoNotFound
 	}
 
 	return nil
