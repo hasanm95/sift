@@ -46,6 +46,25 @@ func (l *Listing) ToResponse() Response {
 	}
 }
 
+type PhotoResponse struct {
+	ID     int64  `json:"id"`
+	URL    string `json:"url"`
+	Width  int32  `json:"width"`
+	Height int32  `json:"height"`
+}
+
+type DetailResponse struct {
+	Response
+	Photos []PhotoResponse `json:"photos"`
+}
+
+func (l *Listing) ToDetailResponse(photos []PhotoResponse) DetailResponse {
+	return DetailResponse{
+		Response: l.ToResponse(),
+		Photos:   photos,
+	}
+}
+
 type SearchFilter struct {
 	Query     string `validate:"omitempty,max=100"`
 	MinPrice  *int64 `validate:"omitempty,gte=0"`

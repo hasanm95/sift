@@ -22,6 +22,7 @@ type ObjectMetadata struct {
 
 type ObjectStorage interface {
 	PresignPut(ctx context.Context, key, contentType string, expires time.Duration) (string, error)
+	PresignGet(ctx context.Context, key string, expires time.Duration) (string, error)
 	HeadObject(ctx context.Context, key string) (*ObjectMetadata, error)
 	GetObject(ctx context.Context, key string) ([]byte, error)
 	PutObject(ctx context.Context, key string, data []byte, contentType string) error
@@ -98,6 +99,18 @@ func (s *S3Storage) PresignPut(ctx context.Context, key, contentType string, exp
 	}, s3.WithPresignExpires(expires))
 	if err != nil {
 		return "", fmt.Errorf("presign put object: %w", err)
+	}
+
+	return req.URL, nil
+}
+
+func (s *S3Storage) PresignGet(ctx context.Context, key string, expires time.Duration) (string, error) {
+	req, err := s.presigner.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(key),
+	}, s3.WithPresignExpires(expires))
+	if err != nil {
+		return "", fmt.Errorf("presign get object: %w", err)
 	}
 
 	return req.URL, nil

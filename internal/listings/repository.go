@@ -56,6 +56,7 @@ type RepositoryInterface interface {
 	MarkPhotoFailed(ctx context.Context, photoID int64) error
 	MarkPhotoReady(ctx context.Context, photoID int64, displayKey string, width, height, size int32) error
 	ListStalePendingPhotos(ctx context.Context, olderThan time.Duration) ([]ListingPhoto, error)
+	ListReadyPhotos(ctx context.Context, listingID int64) ([]ListingPhoto, error)
 	DeletePhoto(ctx context.Context, listingID, photoID int64) error
 }
 
@@ -527,4 +528,41 @@ func (r *Repository) DeletePhoto(ctx context.Context, listingID, photoID int64) 
 	}
 
 	return nil
+}
+
+func (r *Repository) ListReadyPhotos(ctx context.Context, listingID int64) ([]ListingPhoto, error) {
+	const query = `
+		SELECT id, listing_id, status, original_key, display_key, width, height
+		FROM listing_photos
+		WHERE listing_id = $1 AND status = 'ready'
+		ORDER BY id
+	`
+
+	rows, err := r.pool.Query(ctx, query, listingID)
+	if err != nil {
+		return nil, fmt.Errorf("list ready photos: %w", err)
+	}
+	defer rows.Close()
+
+	photos := make([]ListingPhoto, 0)
+	for rows.Next() {
+		var photo ListingPhoto
+		if err := rows.Scan(
+			&photo.ID,
+			&photo.ListingID,
+			&photo.Status,
+			&photo.OriginalKey,
+			&photo.DisplayKey,
+			&photo.Width,
+			&photo.Height,
+		); err != nil {
+			return nil, fmt.Errorf("scan ready photo: %w", err)
+		}
+		photos = append(photos, photo)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate ready photos: %w", err)
+	}
+
+	return photos, nil
 }

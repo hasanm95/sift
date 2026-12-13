@@ -53,7 +53,13 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, l.ToResponse())
+	photos, err := h.svc.ListReadyPhotos(r.Context(), id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, l.ToDetailResponse(photos))
 }
 
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {

@@ -33,6 +33,7 @@ type ServiceInterface interface {
 	ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error)
 	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error
 	DeletePhoto(ctx context.Context, sellerID, listingID, photoID int64) error
+	ListReadyPhotos(ctx context.Context, listingID int64) ([]PhotoResponse, error)
 }
 
 func NewService(repo RepositoryInterface, storage storage.ObjectStorage, riverClient *river.Client[pgx.Tx]) *Service {
@@ -149,6 +150,7 @@ func decodeCursor(encoded string) (Cursor, error) {
 
 const (
 	defaultPresignExpiry = 15 * time.Minute
+	photoURLExpiry       = 15 * time.Minute
 	maxPhotosPerListing  = 10
 	listingStatusActive  = "active"
 	listingStatusRemoved = "removed"
@@ -287,4 +289,35 @@ func (s *Service) DeletePhoto(ctx context.Context, sellerID, listingID, photoID 
 	}
 
 	return nil
+}
+
+func (s *Service) ListReadyPhotos(ctx context.Context, listingID int64) ([]PhotoResponse, error) {
+	photos, err := s.repo.ListReadyPhotos(ctx, listingID)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]PhotoResponse, 0, len(photos))
+	for _, photo := range photos {
+		if photo.DisplayKey == nil {
+			continue
+		}
+
+		url, err := s.storage.PresignGet(ctx, *photo.DisplayKey, photoURLExpiry)
+		if err != nil {
+			return nil, err
+		}
+
+		resp := PhotoResponse{ID: photo.ID, URL: url}
+		if photo.Width != nil {
+			resp.Width = *photo.Width
+		}
+		if photo.Height != nil {
+			resp.Height = *photo.Height
+		}
+
+		out = append(out, resp)
+	}
+
+	return out, nil
 }
