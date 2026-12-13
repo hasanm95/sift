@@ -10,6 +10,7 @@ type Config struct {
 	DatabaseURL string `env:"DATABASE_URL,required"`
 	Port        string `env:"PORT,required"`
 	SecretKey   string `env:"SECRET_KEY,required"`
+	DBMaxConns  int    `env:"DB_MAX_CONNS" envDefault:"20"`
 
 	S3Region          string `env:"S3_REGION" envDefault:"us-east-1"`
 	S3Bucket          string `env:"S3_BUCKET" envDefault:"listings-photos"`
@@ -22,6 +23,7 @@ type Config struct {
 
 type WorkerConfig struct {
 	DatabaseURL       string `env:"DATABASE_URL,required"`
+	DBMaxConns        int    `env:"DB_MAX_CONNS" envDefault:"5"`
 	S3Region          string `env:"S3_REGION" envDefault:"us-east-1"`
 	S3Bucket          string `env:"S3_BUCKET" envDefault:"listings-photos"`
 	S3Endpoint        string `env:"S3_ENDPOINT,required"`

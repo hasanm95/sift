@@ -123,7 +123,7 @@ func run(bulk int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	pool, err := database.New(ctx, url)
+	pool, err := database.New(ctx, url, 5)
 	if err != nil {
 		return fmt.Errorf("connect database: %w", err)
 	}

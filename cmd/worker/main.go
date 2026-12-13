@@ -49,7 +49,7 @@ func run() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	pool, err := database.New(ctx, cfg.DatabaseURL)
+	pool, err := database.New(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
 	if err != nil {
 		return err
 	}

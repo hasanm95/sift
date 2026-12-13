@@ -29,7 +29,7 @@ func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	pool, err := database.New(ctx, url)
+	pool, err := database.New(ctx, url, 5)
 	if err != nil {
 		return err
 	}
