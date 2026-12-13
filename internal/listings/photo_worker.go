@@ -77,6 +77,9 @@ func (w *PhotoWorker) Work(ctx context.Context, job *river.Job[queue.ProcessPhot
 
 	bounds := img.Bounds()
 	if err := w.repo.MarkPhotoReady(ctx, photo.ID, displayKey, int32(bounds.Dx()), int32(bounds.Dy()), int32(buf.Len())); err != nil { //nolint:gosec // dimensions are bounded by maxDisplaySide and the upload limit
+		if errors.Is(err, ErrPhotoNotFound) {
+			return nil //nolint:nilerr // the photo row was deleted while processing; there is nothing left to update
+		}
 		return err
 	}
 
