@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -100,18 +101,26 @@ var (
 )
 
 func main() {
-	if err := run(); err != nil {
+	bulk := flag.Int("bulk", 0, "generate N bulk fake listings for the fake seller")
+	flag.Parse()
+
+	if err := run(*bulk); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run() error {
+func run(bulk int) error {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		return errors.New("DATABASE_URL is required")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	timeout := 60 * time.Second
+	if bulk > 0 {
+		timeout = 30 * time.Minute
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	pool, err := database.New(ctx, url)
@@ -132,7 +141,15 @@ func run() error {
 		return err
 	}
 
-	return seedListings(ctx, pool, sellerID)
+	if err := seedListings(ctx, pool, sellerID); err != nil {
+		return err
+	}
+
+	if bulk > 0 {
+		return runBulk(ctx, pool, bulk)
+	}
+
+	return nil
 }
 
 func seed(ctx context.Context, repo *reference.Repository, names []string) error {

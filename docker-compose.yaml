@@ -56,6 +56,7 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql
+    command: ["postgres", "-c", "shared_buffers=2GB", "-c", "effective_cache_size=6GB"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
       interval: 5s

@@ -30,7 +30,8 @@ migrate:
 	docker compose run --rm migrate
 
 seed:
-	go run ./cmd/seed
+	DATABASE_URL=postgres://$(DB_USER):$(DB_PASSWORD)@localhost:5433/$(DB_NAME) \
+	go run ./cmd/seed $(if $(BULK),-bulk $(BULK),)
 
 up:
 	docker compose up --build
