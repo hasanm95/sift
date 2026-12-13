@@ -250,6 +250,40 @@ func (h *Handler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
+func (h *Handler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
+	sellerID, ok := auth.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	listingID, ok := listingID(w, r)
+	if !ok {
+		return
+	}
+
+	photoID, err := strconv.ParseInt(chi.URLParam(r, "photoId"), 10, 64)
+	if err != nil || photoID <= 0 {
+		httpx.Error(w, http.StatusBadRequest, "invalid photo id")
+		return
+	}
+
+	if err := h.svc.DeletePhoto(r.Context(), sellerID, listingID, photoID); err != nil {
+		switch {
+		case errors.Is(err, ErrPhotoNotFound), errors.Is(err, ErrNotFound):
+			httpx.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrForbidden):
+			httpx.Error(w, http.StatusForbidden, err.Error())
+		default:
+			log.Printf("delete photo: %v", err)
+			httpx.Error(w, http.StatusInternalServerError, "could not delete photo")
+		}
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func listingID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {

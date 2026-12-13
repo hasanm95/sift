@@ -60,6 +60,7 @@ func NewRouter(h *Handlers, tokenAuth *jwtauth.JWTAuth) *chi.Mux {
 		r.Delete("/listings/{id}", h.Listings.Remove)
 		r.Post("/listings/{id}/photos", h.Listings.ReserveUpload)
 		r.Post("/listings/{id}/photos/{photoId}/complete", h.Listings.CompleteUpload)
+		r.Delete("/listings/{id}/photos/{photoId}", h.Listings.DeletePhoto)
 	})
 
 	return r

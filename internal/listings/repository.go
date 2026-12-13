@@ -56,6 +56,7 @@ type RepositoryInterface interface {
 	MarkPhotoFailed(ctx context.Context, photoID int64) error
 	MarkPhotoReady(ctx context.Context, photoID int64, displayKey string, width, height, size int32) error
 	ListStalePendingPhotos(ctx context.Context, olderThan time.Duration) ([]ListingPhoto, error)
+	DeletePhoto(ctx context.Context, listingID, photoID int64) error
 }
 
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -370,6 +371,7 @@ func (r *Repository) GetPhotoWithOwnership(ctx context.Context, listingID, photo
 			lp.listing_id,
 			lp.status,
 			lp.original_key,
+			lp.display_key,
 			l.seller_id,
 			l.status
 		FROM listing_photos lp
@@ -383,6 +385,7 @@ func (r *Repository) GetPhotoWithOwnership(ctx context.Context, listingID, photo
 		&res.ListingID,
 		&res.Status,
 		&res.OriginalKey,
+		&res.DisplayKey,
 		&res.SellerID,
 		&res.ListingStatus,
 	)
@@ -510,4 +513,18 @@ func (r *Repository) ListStalePendingPhotos(ctx context.Context, olderThan time.
 	}
 
 	return photos, nil
+}
+
+func (r *Repository) DeletePhoto(ctx context.Context, listingID, photoID int64) error {
+	const query = `DELETE FROM listing_photos WHERE id = $1 AND listing_id = $2`
+
+	tag, err := r.pool.Exec(ctx, query, photoID, listingID)
+	if err != nil {
+		return fmt.Errorf("delete photo: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrPhotoNotFound
+	}
+
+	return nil
 }

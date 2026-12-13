@@ -47,6 +47,7 @@ type PhotoWithOwnership struct {
 	ListingID     int64
 	Status        PhotoStatus
 	OriginalKey   string
+	DisplayKey    *string
 	SellerID      int64
 	ListingStatus string
 }

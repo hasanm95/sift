@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,8 +18,8 @@ import (
 var ErrInvalidCursor = errors.New("invalid cursor")
 
 type Service struct {
-	repo    RepositoryInterface
-	storage storage.ObjectStorage
+	repo        RepositoryInterface
+	storage     storage.ObjectStorage
 	riverClient *river.Client[pgx.Tx]
 }
 
@@ -31,12 +32,13 @@ type ServiceInterface interface {
 	Search(ctx context.Context, f SearchFilter) (SearchResult, error)
 	ReservePhotoUpload(ctx context.Context, sellerID, listingID int64, contentType string) (*ReservePhotoResponse, error)
 	CompletePhotoUpload(ctx context.Context, sellerID, listingID, photoID int64) error
+	DeletePhoto(ctx context.Context, sellerID, listingID, photoID int64) error
 }
 
 func NewService(repo RepositoryInterface, storage storage.ObjectStorage, riverClient *river.Client[pgx.Tx]) *Service {
 	return &Service{
-		repo:    repo,
-		storage: storage,
+		repo:        repo,
+		storage:     storage,
 		riverClient: riverClient,
 	}
 }
@@ -252,6 +254,36 @@ func (s *Service) CompletePhotoUpload(ctx context.Context, sellerID, listingID, 
 			return nil
 		}
 		return fmt.Errorf("enqueue photo processing: %w", err)
+	}
+
+	return nil
+}
+
+func (s *Service) DeletePhoto(ctx context.Context, sellerID, listingID, photoID int64) error {
+	photo, err := s.repo.GetPhotoWithOwnership(ctx, listingID, photoID)
+	if err != nil {
+		return err
+	}
+
+	if photo.ListingStatus == listingStatusRemoved {
+		return ErrNotFound
+	}
+
+	if photo.SellerID != sellerID {
+		return ErrForbidden
+	}
+
+	if err := s.repo.DeletePhoto(ctx, listingID, photoID); err != nil {
+		return err
+	}
+
+	if err := s.storage.DeleteObject(ctx, photo.OriginalKey); err != nil {
+		log.Printf("delete photo %d original object: %v", photo.PhotoID, err) //nolint:gosec // best-effort cleanup log
+	}
+	if photo.DisplayKey != nil {
+		if err := s.storage.DeleteObject(ctx, *photo.DisplayKey); err != nil {
+			log.Printf("delete photo %d display object: %v", photo.PhotoID, err) //nolint:gosec // best-effort cleanup log
+		}
 	}
 
 	return nil
